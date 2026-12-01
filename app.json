@@ -1,0 +1,29 @@
+{
+  "expo": {
+    "name": "마감지도",
+    "slug": "deadline-guide",
+    "scheme": "deadlineguide",
+    "version": "1.0.0",
+    "orientation": "portrait",
+    "plugins": [
+      "expo-router",
+      "expo-notifications",
+      [
+        "expo-camera",
+        {
+          "cameraPermission": "완료 인증 사진을 촬영합니다.",
+          "recordAudioAndroid": false
+        }
+      ],
+      "@react-native-community/datetimepicker",
+      "expo-asset"
+    ],
+    "ios": {
+      "bundleIdentifier": "app.deadline.guide"
+    },
+    "android": {
+      "package": "app.deadline.guide"
+    },
+    "platforms": ["android", "ios"]
+  }
+}
