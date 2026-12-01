@@ -4,7 +4,7 @@ import { update } from "../src/services/store";
 export default function Onboarding() {
   return (
     <Page>
-      <Label>마감지도</Label>
+      <Label>제발좀해</Label>
       <Title>누가 좀 지켜보면{"\n"}시작할 수 있을 때.</Title>
       <Card>
         <Label>

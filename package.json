@@ -1,7 +1,7 @@
 {
-  "name": "deadline",
+  "name": "jebaljomhae",
   "version": "1.0.0",
-  "description": "",
+  "description": "제발좀해 — 마감 10분 전에 담당 캐릭터가 전화하는 할 일 앱",
   "main": "expo-router/entry",
   "scripts": {
     "test": "jest --runInBand",
@@ -25,6 +25,7 @@
     "expo-file-system": "~19.0.24",
     "expo-font": "~14.0.12",
     "expo-haptics": "~15.0.8",
+    "expo-keep-awake": "~15.0.8",
     "expo-linking": "~8.0.12",
     "expo-notifications": "~0.32.17",
     "expo-router": "~6.0.24",

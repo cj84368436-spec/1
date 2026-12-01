@@ -97,7 +97,8 @@ export function useLifecycle(banner: (message: string) => void) {
         }))
           .then(() => router.push("/call/" + task.id))
           .catch(failure);
-      } else if (kind === "focus") router.push("/focus/" + task.id);
+      } else if (kind === "focus" || kind === "focusDone")
+        router.push("/focus/" + task.id);
       N.clearLastNotificationResponse();
     }
     const sub = N.addNotificationResponseReceivedListener(open);

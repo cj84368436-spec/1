@@ -1,5 +1,5 @@
 import { useRef, useState } from "react";
-import { Alert } from "react-native";
+import { Alert, Image } from "react-native";
 import { router } from "expo-router";
 import { CameraView, useCameraPermissions } from "expo-camera";
 import { File, Paths } from "expo-file-system";
@@ -90,12 +90,26 @@ export default function ProofScreen() {
       <Label>{task.title}</Label>
       <Title>완료 인증</Title>
       {task.completion ? (
-        <Button
-          title="성적표 보기"
-          onPress={() =>
-            router.replace({ pathname: "/report", params: { taskId: id } })
-          }
-        />
+        <Card>
+          <Label>
+            {task.completion.at > task.due ? "지각 완료" : "완료"}　·　
+            {new Date(task.completion.at).toLocaleString("ko-KR")}
+          </Label>
+          {task.completion.proof.kind === "photo" && (
+            <Image
+              source={{ uri: task.completion.proof.uri }}
+              accessibilityLabel="내가 찍은 인증 사진"
+              style={{ width: "100%", height: 280, borderRadius: 14 }}
+              resizeMode="cover"
+            />
+          )}
+          <Button
+            title="성적표에서 보기"
+            onPress={() =>
+              router.replace({ pathname: "/report", params: { taskId: id } })
+            }
+          />
+        </Card>
       ) : camera && focused ? (
         <Card>
           <CameraView

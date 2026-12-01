@@ -1,8 +1,8 @@
 {
   "expo": {
-    "name": "마감지도",
-    "slug": "deadline-guide",
-    "scheme": "deadlineguide",
+    "name": "제발좀해",
+    "slug": "jebaljomhae",
+    "scheme": "jebaljomhae",
     "version": "1.0.0",
     "orientation": "portrait",
     "plugins": [
@@ -22,7 +22,8 @@
       "bundleIdentifier": "app.deadline.guide"
     },
     "android": {
-      "package": "app.deadline.guide"
+      "package": "app.deadline.guide",
+      "permissions": ["android.permission.SCHEDULE_EXACT_ALARM"]
     },
     "platforms": ["android", "ios"]
   }

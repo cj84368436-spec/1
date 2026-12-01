@@ -7,6 +7,7 @@ import { characters } from "../../src/content/characters";
 import { shouldCall } from "../../src/domain/rules";
 import { update } from "../../src/services/store";
 import { line } from "../../src/content/select";
+import { CharacterAvatar } from "../../src/features/CharacterAvatar";
 import {
   Button,
   Missing,
@@ -89,9 +90,11 @@ export default function Call() {
         }}
       >
         <Text style={{ color: "#CBE4D4" }}>
-          {answered ? "통화 중" : "마감지도 · 수신 전화"}
+          {answered ? "통화 중" : "제발좀해 · 수신 전화"}
         </Text>
-        <Text style={{ fontSize: 80 }}>{c.icon}</Text>
+        <View style={{ height: 200, justifyContent: "center" }}>
+          <CharacterAvatar character={task.character} stage="frenzy" size={170} />
+        </View>
         <Text style={{ fontSize: 36, color: "white", fontWeight: "800" }}>
           {c.name}
         </Text>

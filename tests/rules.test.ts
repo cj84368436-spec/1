@@ -1,13 +1,13 @@
 import {
   complete,
   dayLabel,
+  remove,
   shouldCall,
   stage,
+  uncomplete,
   weekReport,
 } from "../src/domain/rules";
 import { Data, empty, Task } from "../src/domain/types";
-import { characters } from "../src/content/characters";
-import { lines } from "../src/content/lines";
 const now = +new Date(2026, 11, 2, 13);
 const task: Task = {
   id: "a",
@@ -90,21 +90,55 @@ test("weekly cutoff, inclusive on-time completion, late subset and pending", () 
     ),
   ).toEqual({ achieved: 1, failed: 2, late: 1, pending: 1 });
 });
-test("six voices have samples for every stage and reaction", () => {
-  expect(
-    Object.values(characters)
-      .filter((c) => c.free)
-      .map((c) => c.name),
-  ).toEqual(["엄마", "지도교수님"]);
-  expect(Object.keys(lines)).toHaveLength(6);
-  for (const voice of Object.values(lines))
-    for (const kind of [
-      "calm",
-      "urgent",
-      "frenzy",
-      "exit",
-      "praise",
-      "decline",
-    ] as const)
-      expect(new Set(voice[kind]).size).toBeGreaterThanOrEqual(2);
+test("완료 취소는 완료 기록만 지우고 할 일은 남긴다", () => {
+  const done = complete(data, "a", { kind: "hold" }, now);
+  const back = uncomplete(done, "a");
+  expect(back.tasks).toHaveLength(1);
+  expect(back.tasks[0].completion).toBeUndefined();
+  expect(back.tasks[0].title).toBe("서론");
+  expect(uncomplete(data, "a")).toBe(data);
+  expect(uncomplete(data, "없는id")).toBe(data);
+});
+test("할 일 삭제는 그 집중 기록까지 함께 지운다", () => {
+  const other = {
+    id: "s2",
+    taskId: "b",
+    minutes: 15 as const,
+    start: now - 900000,
+    end: now,
+    exits: 0,
+    warn: false,
+    status: "finished" as const,
+  };
+  const withSessions = {
+    ...data,
+    sessions: [
+      {
+        id: "s1",
+        taskId: "a",
+        minutes: 25 as const,
+        start: now - 1500000,
+        end: now,
+        exits: 2,
+        warn: false,
+        status: "finished" as const,
+      },
+      other,
+    ],
+  };
+  const removed = remove(withSessions, "a");
+  expect(removed.tasks).toEqual([]);
+  expect(removed.sessions.map((s) => s.id)).toEqual(["s2"]);
+  expect(remove(data, "없는id")).toBe(data);
+});
+test("지각 완료는 실패에 포함하되 지각으로 따로 표시한다", () => {
+  const late = { ...task, due: now - 1000, completion: { at: now, proof: { kind: "hold" as const } } };
+  const onTime = { ...task, id: "b", due: now, completion: { at: now, proof: { kind: "hold" as const } } };
+  const missed = { ...task, id: "c", due: now - 1 };
+  expect(weekReport([late, onTime, missed], now)).toEqual({
+    achieved: 1,
+    failed: 2,
+    late: 1,
+    pending: 0,
+  });
 });

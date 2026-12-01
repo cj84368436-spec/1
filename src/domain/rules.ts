@@ -46,6 +46,29 @@ export function complete(
     ),
   };
 }
+/** 완료 취소 — 실수로 완료한 일을 되돌린다. 완료 기록만 지우고 할 일은 남긴다. */
+export function uncomplete(data: Data, id: string): Data {
+  const task = data.tasks.find((t) => t.id === id);
+  if (!task?.completion) return data;
+  return {
+    ...data,
+    tasks: data.tasks.map((t) => {
+      if (t.id !== id) return t;
+      const { completion: _done, ...rest } = t;
+      return rest;
+    }),
+  };
+}
+/** 할 일 삭제 — 오타 난 할 일과 그 집중 세션 기록을 함께 지운다. */
+export function remove(data: Data, id: string): Data {
+  const tasks = data.tasks.filter((t) => t.id !== id);
+  if (tasks.length === data.tasks.length) return data;
+  return {
+    ...data,
+    tasks,
+    sessions: data.sessions.filter((s) => s.taskId !== id),
+  };
+}
 export function weekReport(tasks: Task[], now: number) {
   const start = new Date(now);
   start.setHours(0, 0, 0, 0);
@@ -57,6 +80,7 @@ export function weekReport(tasks: Task[], now: number) {
     if (t.due < +start || t.due >= +end) continue;
     if (t.completion && t.completion.at <= t.due) result.achieved++;
     else if (t.completion || t.due < now) {
+      // 지각 완료는 실패에 포함하되 late로 따로 센다.
       result.failed++;
       if (t.completion) result.late++;
     } else result.pending++;
