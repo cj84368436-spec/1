@@ -1,0 +1,10 @@
+{
+  "name": "widget-bridge",
+  "version": "0.1.0",
+  "description": "제발좀해 수치심 위젯에 스냅샷을 넘기는 로컬 Expo 모듈",
+  "main": "index.ts",
+  "private": true,
+  "peerDependencies": {
+    "expo": "*"
+  }
+}

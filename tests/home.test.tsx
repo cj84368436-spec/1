@@ -3,13 +3,14 @@ import { Alert } from "react-native";
 import { act, fireEvent, render, screen } from "@testing-library/react-native";
 import Home from "../app/home";
 import type { Data } from "../src/domain/types";
+import { emptyData } from "../src/domain/types";
 
 jest.mock(
   "react-native-safe-area-context",
   () => require("react-native-safe-area-context/jest/mock").default,
 );
 jest.mock("expo-router", () => ({
-  router: { push: jest.fn(), replace: jest.fn() },
+  router: { push: jest.fn(), replace: jest.fn(), dismissTo: jest.fn() },
 }));
 jest.mock("expo-file-system", () => ({
   File: class {
@@ -19,6 +20,20 @@ jest.mock("expo-file-system", () => ({
 }));
 jest.mock("../src/services/notifications", () => ({
   cancel: jest.fn(async () => {}),
+}));
+jest.mock("../src/services/widget", () => ({
+  buildWidget: () => ({
+    generatedAt: 0,
+    dueToday: 1,
+    debtMinutes: 0,
+    line: "지켜보고 있어요.",
+    link: "jebaljomhae://home",
+  }),
+  widgetLines: () => ({
+    small: "오늘 마감 1건",
+    medium: "서론 쓰기 · 60분 남음",
+    line: "지켜보고 있어요.",
+  }),
 }));
 
 let mockData: Data;
@@ -32,7 +47,7 @@ jest.mock("../src/services/store", () => ({
 
 const now = Date.now();
 const base = (): Data => ({
-  version: 1,
+  ...emptyData(),
   onboarded: true,
   tasks: [
     {
@@ -50,10 +65,12 @@ const base = (): Data => ({
       character: "boss",
       createdAt: now - 1,
       due: now - 3600000,
-      completion: { at: now - 1000, proof: { kind: "photo", uri: "file:///p.jpg" } },
+      completion: {
+        at: now - 1000,
+        proof: { kind: "photo", uri: "file:///p.jpg" },
+      },
     },
   ],
-  sessions: [],
 });
 
 function confirm(title: string) {
@@ -92,10 +109,29 @@ test("완료한 일은 접혀 있다가 펼치면 보이고, 완료를 되돌릴
   expect(screen.queryByText("오타 난 일")).toBeNull();
   fireEvent.press(screen.getByText("완료한 일 1건 보기"));
   expect(screen.getByText("오타 난 일")).toBeTruthy();
-  // 마감보다 늦게 끝냈으므로 지각 완료로 표시한다(성적표에서는 실패에 포함).
   expect(screen.getByText(/지각 완료/)).toBeTruthy();
   fireEvent.press(screen.getByText("완료 취소"));
   confirm("완료를 취소할까요?");
   expect(mockUpdate).toHaveBeenCalledTimes(1);
   expect(mockData.tasks.find((t) => t.id === "b")?.completion).toBeUndefined();
+});
+
+test("미루기·대출 진입 버튼과 위젯 미리보기가 보인다", () => {
+  render(<Home />);
+  expect(screen.getByText("변명 변기통")).toBeTruthy();
+  expect(screen.getByText("15분만 딴짓 빌리기")).toBeTruthy();
+  expect(screen.getByText("오늘 마감 1건")).toBeTruthy();
+});
+
+test("가출한 캐릭터는 홈에 빈자리 카드로 남고 복귀 미션으로 이어진다", () => {
+  mockData = {
+    ...mockData,
+    characterStates: [
+      { characterId: "professor", failures: 2, runawayAt: now - 1000 },
+    ],
+  };
+  render(<Home />);
+  expect(screen.getByText(/지도교수님.*나갔어요/)).toBeTruthy();
+  expect(screen.getByText("복귀 미션 고르기")).toBeTruthy();
+  expect(screen.getByText(/나갔어요/)).toBeTruthy();
 });

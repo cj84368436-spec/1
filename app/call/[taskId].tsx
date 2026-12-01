@@ -1,11 +1,13 @@
 import { useEffect, useState } from "react";
 import { AppState, Text, View } from "react-native";
 import { useIsFocused } from "@react-navigation/native";
+import { router } from "expo-router";
 import { createAudioPlayer, setAudioModeAsync } from "expo-audio";
 import * as Haptics from "expo-haptics";
-import { characters } from "../../src/content/characters";
+import { characterInfo } from "../../src/content/characters";
 import { shouldCall } from "../../src/domain/rules";
-import { update } from "../../src/services/store";
+import { recordEvent } from "../../src/domain/state";
+import { useData, update } from "../../src/services/store";
 import { line } from "../../src/content/select";
 import { CharacterAvatar } from "../../src/features/CharacterAvatar";
 import {
@@ -19,18 +21,20 @@ import {
 } from "../../src/features/ui";
 export default function Call() {
   const task = useTask(),
+    data = useData(),
     banner = useBanner(),
     focused = useIsFocused();
   const [answered, setAnswered] = useState(false),
     [count, setCount] = useState(0),
     [active, setActive] = useState(AppState.currentState === "active");
   const [seed] = useState(() => Date.now());
-  const speech = task ? line(task.character, "frenzy", seed) : "";
+  const info = task ? characterInfo(data, task.character) : undefined;
+  const speech = info ? line(info.tone, "frenzy", seed, info.tone) : "";
   useEffect(() => {
     if (!task || !shouldCall(task, Date.now())) return;
-    void update((data) => ({
-      ...data,
-      tasks: data.tasks.map((t) =>
+    void update((d) => ({
+      ...d,
+      tasks: d.tasks.map((t) =>
         t.id === task.id ? { ...t, called: true } : t,
       ),
     })).catch(failure);
@@ -77,8 +81,36 @@ export default function Call() {
     );
     return () => clearInterval(id);
   }, [answered, speech]);
-  if (!task) return <Missing />;
-  const c = characters[task.character];
+  if (!task || !info) return <Missing />;
+  const decline = () => {
+    one("call_declined");
+    goBack();
+    banner(info.name + " · " + line(info.tone, "decline", seed, info.tone), {
+      label: "변명하기",
+      run: () =>
+        router.push({
+          pathname: "/excuse/[taskId]",
+          params: { taskId: task.id, source: "call" },
+        }),
+    });
+  };
+  /**
+   * 거절·미루기는 같은 마감에 한 번만 쌓는다.
+   * 화면을 다시 열거나 알림을 다시 눌러도 actionId가 같아 중복 집계되지 않는다.
+   */
+  const one = (kind: "call_declined") => {
+    const actionId = `decline:${task.id}:${task.due}`;
+    void update((d) =>
+      recordEvent(d, {
+        actionId,
+        kind,
+        at: Date.now(),
+        taskId: task.id,
+        characterId: task.character,
+        source: "call",
+      }),
+    ).catch(failure);
+  };
   return (
     <Page tone="#153D35">
       <View
@@ -93,10 +125,10 @@ export default function Call() {
           {answered ? "통화 중" : "제발좀해 · 수신 전화"}
         </Text>
         <View style={{ height: 200, justifyContent: "center" }}>
-          <CharacterAvatar character={task.character} stage="frenzy" size={170} />
+          <CharacterAvatar info={info} stage="frenzy" size={170} />
         </View>
         <Text style={{ fontSize: 36, color: "white", fontWeight: "800" }}>
-          {c.name}
+          {info.name}
         </Text>
         <Text style={{ color: "#CBE4D4" }}>{task.title}</Text>
         {answered && (
@@ -110,14 +142,7 @@ export default function Call() {
       ) : (
         <>
           <Button title="📞 받기" onPress={() => setAnswered(true)} />
-          <Button
-            secondary
-            title="거절"
-            onPress={() => {
-              goBack();
-              banner(c.name + " · " + line(task.character, "decline"));
-            }}
-          />
+          <Button secondary title="거절" onPress={decline} />
         </>
       )}
     </Page>

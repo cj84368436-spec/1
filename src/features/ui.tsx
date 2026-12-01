@@ -19,7 +19,13 @@ import { useData } from "../services/store";
 export const ink = "#20312F",
   paper = "#F7F5ED",
   accent = "#135746";
-export const Banner = createContext<(message: string) => void>(() => {});
+export interface NoticeAction {
+  label: string;
+  run: () => void;
+}
+export const Banner = createContext<
+  (message: string, action?: NoticeAction) => void
+>(() => {});
 export function useBanner() {
   return useContext(Banner);
 }

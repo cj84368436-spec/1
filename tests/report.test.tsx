@@ -2,6 +2,7 @@ import React from "react";
 import { render, screen } from "@testing-library/react-native";
 import Report from "../app/report";
 import type { Data } from "../src/domain/types";
+import { emptyData } from "../src/domain/types";
 
 jest.mock(
   "react-native-safe-area-context",
@@ -20,7 +21,7 @@ jest.mock("../src/services/store", () => ({
 const now = Date.now();
 beforeEach(() => {
   mockData = {
-    version: 1,
+    ...emptyData(),
     onboarded: true,
     tasks: [
       {
@@ -36,7 +37,35 @@ beforeEach(() => {
         },
       },
     ],
-    sessions: [],
+    events: [
+      { id: "e1", actionId: "p", kind: "postponed", at: now - 10000 },
+      { id: "e2", actionId: "d", kind: "call_declined", at: now - 9000 },
+    ],
+    sessions: [
+      {
+        id: "s",
+        taskId: "b",
+        minutes: 25,
+        start: now - 2000000,
+        end: now - 100000,
+        exits: 3,
+        warn: false,
+        status: "finished",
+      },
+    ],
+    loans: [
+      {
+        id: "l",
+        taskId: "b",
+        characterId: "boss",
+        actionId: "loan:b",
+        takenAt: now - 8000,
+        returnAt: now + 900000,
+        principalMinutes: 15,
+        tickMinutes: 5,
+        ticks: [{ id: "first", at: now + 900000 }],
+      },
+    ],
   };
 });
 
@@ -47,6 +76,22 @@ test("완료 상세에서 내가 찍은 인증 사진을 다시 볼 수 있다",
   });
   expect(screen.getByText(/사진 인증/)).toBeTruthy();
   expect(screen.getAllByText(/지각 완료/).length).toBeGreaterThanOrEqual(1);
-  // 지각 완료는 실패에 포함된다는 것을 성적표에 그대로 적는다.
-  expect(screen.getByText(/지각 완료 1건이 포함/)).toBeTruthy();
+});
+
+test("주간 성적표에 달성률·미룬 횟수·도망 횟수·딴짓 빚·한줄평이 나온다", () => {
+  render(<Report />);
+  expect(screen.getByText(/달성률/)).toBeTruthy();
+  expect(screen.getByText(/미룬 1회/)).toBeTruthy();
+  expect(screen.getByText(/도망 3회/)).toBeTruthy();
+  expect(screen.getByText(/거절 1회/)).toBeTruthy();
+  expect(screen.getByText(/딴짓 빚 15분/)).toBeTruthy();
+  expect(screen.getByText(/팀장님의 한줄평/)).toBeTruthy();
+  expect(screen.getByText("공유 카드 만들기")).toBeTruthy();
+});
+
+test("집계할 마감이 없으면 달성률 대신 '집계 전'으로 표시한다", () => {
+  mockData = { ...mockData, tasks: [], sessions: [], loans: [], events: [] };
+  render(<Report />);
+  expect(screen.getByText(/집계 전/)).toBeTruthy();
+  expect(screen.queryByText(/한줄평/)).toBeNull();
 });

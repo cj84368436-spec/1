@@ -47,6 +47,12 @@ export default function ProofScreen() {
     for (const s of snapshot().sessions)
       if (s.taskId === id && s.notification && s.end > Date.now())
         void cancel(s.notification).catch(() => {});
+    // 도파민 사채로 빌린 일을 끝냈으면 남은 이자 재촉도 취소한다.
+    for (const loan of snapshot().loans)
+      if (loan.taskId === id)
+        loan.ticks.forEach((tick) =>
+          void cancel(tick.notification).catch(() => {}),
+        );
     router.replace({ pathname: "/report", params: { taskId: id } });
   }
   async function submit(proof?: Proof) {

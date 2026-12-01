@@ -15,16 +15,35 @@
           "recordAudioAndroid": false
         }
       ],
+      [
+        "expo-media-library",
+        {
+          "photosPermission": "저장한 성적표 카드를 사진에서 확인합니다.",
+          "savePhotosPermission": "성적표 카드를 사진에 저장합니다.",
+          "isAccessMediaLocationEnabled": false,
+          "granularPermissions": [
+            "photo"
+          ]
+        }
+      ],
       "@react-native-community/datetimepicker",
-      "expo-asset"
+      "expo-asset",
+      "./plugins/withWidgets"
     ],
     "ios": {
-      "bundleIdentifier": "app.deadline.guide"
+      "bundleIdentifier": "app.deadline.guide",
+      "supportsTablet": false
     },
     "android": {
       "package": "app.deadline.guide",
-      "permissions": ["android.permission.SCHEDULE_EXACT_ALARM"]
+      "permissions": [
+        "android.permission.SCHEDULE_EXACT_ALARM",
+        "android.permission.POST_NOTIFICATIONS"
+      ]
     },
-    "platforms": ["android", "ios"]
+    "platforms": [
+      "android",
+      "ios"
+    ]
   }
 }

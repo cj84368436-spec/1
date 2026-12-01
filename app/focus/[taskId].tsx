@@ -16,7 +16,7 @@ import {
   useTask,
 } from "../../src/features/ui";
 import { useData, update, snapshot } from "../../src/services/store";
-import { characters } from "../../src/content/characters";
+import { characterInfo } from "../../src/content/characters";
 import { CharacterAvatar } from "../../src/features/CharacterAvatar";
 import { focusDone, cancel } from "../../src/services/notifications";
 import { useScreenAwake } from "../../src/services/awake";
@@ -38,7 +38,7 @@ export default function Focus() {
   const seconds = session
     ? Math.max(0, Math.ceil((session.end - now) / 1000))
     : minutes * 60;
-  const c = characters[task.character];
+  const info = characterInfo(data, task.character);
   async function start() {
     if (!task) return;
     const taskId = task.id,
@@ -78,7 +78,7 @@ export default function Focus() {
     }
     if (!snapshot().sessions.some((s) => s.id === sessionId)) return;
     // 앱을 나가 있어도 끝나는 시각에 알림이 오도록 예약한다.
-    const notification = await focusDone(task, end).catch(() => undefined);
+    const notification = await focusDone(data, task, end).catch(() => undefined);
     if (notification)
       await update((d) => ({
         ...d,
@@ -108,14 +108,14 @@ export default function Focus() {
       <Card>
         <View style={{ alignItems: "center" }}>
           <CharacterAvatar
-            character={task.character}
+            info={info}
             stage={finished ? "calm" : "frenzy"}
             size={96}
             face="👀"
           />
         </View>
         <Label>
-          {c.name} · {finished ? "끝까지 봤어요." : "지켜보고 있어요."}
+          {info.name} · {finished ? "끝까지 봤어요." : "지켜보고 있어요."}
           {session && session.exits > 0 ? `　·　이탈 ${session.exits}회` : ""}
         </Label>
         <Text

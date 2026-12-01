@@ -1,4 +1,5 @@
-import type { Session, Task } from "../src/domain/types";
+import type { AppDataV2, DataV1, Session, Task } from "../src/domain/types";
+import { emptyData } from "../src/domain/types";
 
 type StoreModule = typeof import("../src/services/store");
 type Storage = {
@@ -23,8 +24,9 @@ jest.mock("@react-native-async-storage/async-storage", () => {
   return { __esModule: true, default: api };
 });
 
-const KEY = "jebal:v1";
-const BACKUP = "jebal:v1:corrupt";
+const KEY = "jebal:v2";
+const BACKUP = "jebal:v2:corrupt";
+const LEGACY = "jebal:v1";
 
 /** 모듈 상태(current)를 매번 새로 만들기 위해 레지스트리를 격리해 불러온다. */
 function fresh() {
@@ -58,27 +60,92 @@ const session: Session = {
   status: "running",
 };
 
-test("저장된 것이 없으면 빈 데이터로 정상 기동한다", async () => {
+const v1: DataV1 = {
+  version: 1,
+  onboarded: true,
+  tasks: [
+    task,
+    {
+      ...task,
+      id: "t2",
+      completion: { at: 3, proof: { kind: "photo", uri: "file:///p.jpg" } },
+    },
+  ],
+  sessions: [session],
+};
+
+test("저장된 것이 없으면 빈 v2 데이터로 정상 기동한다", async () => {
   const { store } = fresh();
   await expect(store.hydrate()).resolves.toBe("ok");
+  expect(store.snapshot().version).toBe(2);
   expect(store.snapshot().tasks).toEqual([]);
+  expect(store.snapshot().characterStates).toEqual([]);
 });
 
-test("정상 데이터는 그대로 열린다", async () => {
+test("정상 v2 데이터는 그대로 열린다", async () => {
   const { storage, store } = fresh();
-  const saved = { version: 1, onboarded: true, tasks: [task], sessions: [session] };
+  const saved: AppDataV2 = {
+    ...emptyData(),
+    onboarded: true,
+    tasks: [task],
+    sessions: [session],
+    judgedFrom: 100,
+  };
   await storage.setItem(KEY, JSON.stringify(saved));
   await expect(store.hydrate()).resolves.toBe("ok");
   expect(store.snapshot()).toEqual(saved);
 });
 
-test("깨진 JSON은 원본을 백업하고 빈 데이터로 기동한다(앱 영구 진입 불가 방지)", async () => {
+test("v1은 v2로 이관되고 기존 할 일·완료·세션·이탈 횟수가 보존된다", async () => {
   const { storage, store } = fresh();
-  await storage.setItem(KEY, '{"version":1,"tasks":[{"id":"t1"');
+  await storage.setItem(LEGACY, JSON.stringify(v1));
+  const before = Date.now();
+  await expect(store.hydrate()).resolves.toBe("migrated");
+  const data = store.snapshot();
+  expect(data.version).toBe(2);
+  expect(data.tasks.map((t) => t.id)).toEqual(["t1", "t2"]);
+  expect(data.tasks[1].completion?.proof).toEqual({
+    kind: "photo",
+    uri: "file:///p.jpg",
+  });
+  expect(data.sessions[0].exits).toBe(1);
+  expect(data.judgedFrom).toBeGreaterThanOrEqual(before);
+  expect(data.entitlements.pro).toBe(false);
+  expect(data.events).toEqual([]);
+  // 이관 결과를 v2 키에 저장하고, v1 원본은 지우지 않는다.
+  const saved = JSON.parse((await storage.getItem(KEY)) as string);
+  expect(saved.version).toBe(2);
+  expect(saved.tasks).toHaveLength(2);
+  expect(await storage.getItem(LEGACY)).toBe(JSON.stringify(v1));
+});
+
+test("v1 일부 항목이 깨졌으면 그 항목만 버리고 이관하며 원본을 백업한다", async () => {
+  const { storage, store } = fresh();
+  const raw = JSON.stringify({
+    ...v1,
+    tasks: [...v1.tasks, { ...task, id: "t3", character: "trainer" }],
+  });
+  await storage.setItem(LEGACY, raw);
+  await expect(store.hydrate()).resolves.toBe("migrated");
+  expect(store.snapshot().tasks.map((t) => t.id)).toEqual(["t1", "t2"]);
+  expect(await storage.getItem(BACKUP)).toBe(raw);
+});
+
+test("v1이 깨져 이관할 수 없으면 원본을 백업하고 빈 데이터로 기동한다", async () => {
+  const { storage, store } = fresh();
+  await storage.setItem(LEGACY, '{"version":1,"tasks":[{"id":"t1"');
+  await expect(store.hydrate()).resolves.toBe("reset");
+  expect(store.snapshot().tasks).toEqual([]);
+  expect(await storage.getItem(BACKUP)).toBe('{"version":1,"tasks":[{"id":"t1"');
+});
+
+test("깨진 v2 JSON은 원본을 백업하고 빈 데이터로 기동한다", async () => {
+  const { storage, store } = fresh();
+  await storage.setItem(KEY, '{"version":2,"tasks":[{"id":"t1"');
   await expect(store.hydrate()).resolves.toBe("reset");
   expect(store.snapshot().tasks).toEqual([]);
   expect(store.snapshot().onboarded).toBe(false);
-  expect(await storage.getItem(BACKUP)).toBe('{"version":1,"tasks":[{"id":"t1"');
+  expect(await storage.getItem(BACKUP)).toBe('{"version":2,"tasks":[{"id":"t1"');
 });
 
 test("스키마 버전이 다르면 초기화하고 원본을 남긴다", async () => {
@@ -93,32 +160,72 @@ test("스키마 버전이 다르면 초기화하고 원본을 남긴다", async 
 test("일부 항목만 깨졌으면 그 항목만 버리고 정리된 상태로 다시 저장한다", async () => {
   const { storage, store } = fresh();
   const raw = JSON.stringify({
-    version: 1,
+    ...emptyData(),
     onboarded: true,
     tasks: [
       task,
-      { ...task, id: "t2", character: "trainer" }, // 앱에 없는 캐릭터
-      { ...task, id: "t3", category: "취미" }, // 없는 카테고리
-      { ...task, id: "t4", due: "내일" }, // 숫자가 아님
+      { ...task, id: "t2", character: "trainer" },
+      { ...task, id: "t3", category: "취미" },
+      { ...task, id: "t4", due: "내일" },
       { ...task, id: "t5", completion: { at: 3, proof: { kind: "사진" } } },
     ],
     sessions: [session, { id: "s2" }, { ...session, id: "s3", minutes: 10 }],
+    loans: [
+      {
+        id: "l1",
+        taskId: "t1",
+        characterId: "professor",
+        actionId: "a1",
+        takenAt: 1,
+        returnAt: 2,
+        principalMinutes: 15,
+        tickMinutes: 5,
+        ticks: [{ id: "first", at: 2 }],
+      },
+      { id: "l2" },
+    ],
   });
   await storage.setItem(KEY, raw);
   await expect(store.hydrate()).resolves.toBe("repaired");
   const data = store.snapshot();
   expect(data.tasks.map((t) => t.id)).toEqual(["t1"]);
   expect(data.sessions.map((s) => s.id)).toEqual(["s1"]);
+  expect(data.loans.map((l) => l.id)).toEqual(["l1"]);
   expect(data.onboarded).toBe(true);
   expect(await storage.getItem(BACKUP)).toBe(raw);
   expect(JSON.parse((await storage.getItem(KEY)) as string).tasks).toHaveLength(1);
+});
+
+test("행동 기록은 actionId 기준으로 중복을 버리고, 커스텀 캐릭터 id를 받는다", async () => {
+  const { storage, store } = fresh();
+  const custom = "custom:abc";
+  const raw = JSON.stringify({
+    ...emptyData(),
+    tasks: [{ ...task, id: "t9", character: custom }],
+    events: [
+      { id: "e1", actionId: "same", kind: "postponed", at: 1 },
+      { id: "e2", actionId: "same", kind: "postponed", at: 2 },
+      { id: "e3", actionId: "other", kind: "loan_taken", at: 3 },
+    ],
+    customCharacters: [
+      { id: custom, name: "옆집 아저씨", tone: "boss", createdAt: 1 },
+      { id: "custom:", name: "깨진", tone: "boss", createdAt: 1 },
+    ],
+  });
+  await storage.setItem(KEY, raw);
+  await expect(store.hydrate()).resolves.toBe("repaired");
+  const data = store.snapshot();
+  expect(data.events.map((e) => e.actionId)).toEqual(["same", "other"]);
+  expect(data.tasks[0].character).toBe(custom);
+  expect(data.customCharacters.map((c) => c.id)).toEqual([custom]);
 });
 
 test("초기화 버튼은 원본을 백업하고 빈 데이터로 되돌린다", async () => {
   const { storage, store } = fresh();
   await storage.setItem(KEY, "깨진 값");
   await store.reset();
-  expect(store.snapshot()).toEqual({ version: 1, onboarded: false, tasks: [], sessions: [] });
+  expect(store.snapshot().version).toBe(2);
+  expect(store.snapshot().tasks).toEqual([]);
   expect(await storage.getItem(BACKUP)).toBe("깨진 값");
   expect(await store.hydrate()).toBe("ok");
 });

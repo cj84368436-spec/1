@@ -1,32 +1,33 @@
 import { Image, Text } from "react-native";
-import type { Character, Stage } from "../domain/types";
-import { characters } from "../content/characters";
+import type { Stage } from "../domain/types";
+import type { CharacterInfo } from "../content/characters";
 import { characterImage } from "../content/characterImages";
 
 /**
  * 캐릭터 한 명을 한 단계로 그린다.
- * 이미지가 아직 없으면 이모지로, 있으면 둥근 사각 이미지로 그린다.
- * 이미지 18장을 넣는 순간 홈·전화·집중·성적표가 같이 바뀐다.
+ * 커스텀 캐릭터는 사용자가 고른 사진을, 기본 캐릭터는 준비된 이미지를,
+ * 이미지가 없으면 이모지로 그린다.
  */
 export function CharacterAvatar({
-  character,
+  info,
   stage,
   size = 56,
   face,
 }: {
-  character: Character;
+  info: CharacterInfo;
   stage: Stage;
   size?: number;
   /** 이모지 옆에 붙일 표정(예: "👀"). 이미지가 있으면 쓰지 않는다. */
   face?: string;
 }) {
-  const source = characterImage(character, stage);
-  const name = characters[character].name;
+  const source = info.photoUri
+    ? { uri: info.photoUri }
+    : characterImage(info.tone, stage);
   if (source)
     return (
       <Image
         source={source}
-        accessibilityLabel={name}
+        accessibilityLabel={info.name}
         style={{
           width: size,
           height: size,
@@ -37,7 +38,7 @@ export function CharacterAvatar({
     );
   return (
     <Text style={{ fontSize: Math.round(size * 0.82), lineHeight: size }}>
-      {characters[character].icon}
+      {info.icon}
       {face ? " " + face : ""}
     </Text>
   );

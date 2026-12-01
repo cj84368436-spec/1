@@ -14,6 +14,10 @@ export default function Onboarding() {
         <Label>
           사진 한 장, 집중 완주, 또는 3초의 양심 체크로 오늘의 성적을 남겨요.
         </Label>
+        <Label>
+          거절하면 변명을 받아치고, 15분만 빌리면 이자로 돌아와요. 두 번 놓치면
+          캐릭터가 짐을 싸요.
+        </Label>
       </Card>
       <Button
         title="첫 할 일 등록"

@@ -2,6 +2,7 @@ import React from "react";
 import { act, fireEvent, render, screen } from "@testing-library/react-native";
 import Focus from "../app/focus/[taskId]";
 import type { Data } from "../src/domain/types";
+import { emptyData } from "../src/domain/types";
 
 jest.mock(
   "react-native-safe-area-context",
@@ -38,9 +39,8 @@ const { focusDone, cancel } = require("../src/services/notifications") as {
 
 beforeEach(() => {
   mockData = {
-    version: 1,
+    ...emptyData(),
     onboarded: true,
-    sessions: [],
     tasks: [
       {
         id: "a",
@@ -66,6 +66,7 @@ test("집중을 시작하면 타이머 종료 알림을 예약하고 예약 id�
   expect(session.minutes).toBe(25);
   expect(session.notification).toBe("notification-1");
   expect(focusDone).toHaveBeenCalledWith(
+    expect.objectContaining({ tasks: expect.any(Array) }),
     expect.objectContaining({ id: "a" }),
     session.end,
   );

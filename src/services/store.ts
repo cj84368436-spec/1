@@ -1,24 +1,43 @@
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import { useSyncExternalStore } from "react";
 import {
+  AppDataV2,
+  BehaviorEvent,
+  behaviorKinds,
   categories,
-  characterIds,
-  Data,
-  empty,
+  CharacterState,
+  CustomCharacter,
+  DataV1,
+  DeadlineOutcome,
+  DopamineLoan,
+  emptyData,
+  EntitlementCache,
+  excuseTypes,
+  isCharacterId,
+  isPresetCharacter,
+  loanTickIds,
+  LoanTick,
+  presetCharacters,
+  ReturnMission,
   sessionMinutes,
   sessionStatuses,
   Task,
   Session,
+  WidgetSnapshot,
 } from "../domain/types";
+import { maxEvents } from "../domain/state";
+import { migrateV1 } from "../domain/migrate";
 
-const key = "jebal:v1";
-/** 손상된 원본을 지우지 않고 남겨 두는 자리(다음 기동 때 한 번만 덮어쓴다). */
-const backupKey = "jebal:v1:corrupt";
+export const key = "jebal:v2";
+/** 손상된 v2 원본을 지우지 않고 남겨 두는 자리(다음 기동 때 한 번만 덮어쓴다). */
+const backupKey = "jebal:v2:corrupt";
+/** Phase 1 저장소 — 이관 원본으로만 읽고 지우지 않는다. */
+export const legacyKey = "jebal:v1";
 
-let current = empty;
+let current: AppDataV2 = emptyData();
 let queue = Promise.resolve();
 const listeners = new Set<() => void>();
-function publish(next: Data) {
+function publish(next: AppDataV2) {
   current = next;
   listeners.forEach((listener) => listener());
 }
@@ -38,6 +57,10 @@ const isNumber = (v: unknown): v is number =>
   typeof v === "number" && Number.isFinite(v);
 const isOneOf = <T extends string>(list: readonly T[], v: unknown): v is T =>
   typeof v === "string" && (list as readonly string[]).includes(v);
+const optionalNumber = (v: unknown) =>
+  v === undefined ? undefined : isNumber(v) ? v : null;
+const optionalString = (v: unknown) =>
+  v === undefined ? undefined : typeof v === "string" ? v : null;
 
 function sanitizeProof(value: unknown) {
   if (!isObject(value)) return undefined;
@@ -59,7 +82,7 @@ function sanitizeTask(value: unknown): Task | undefined {
   if (typeof value.id !== "string" || !value.id) return undefined;
   if (typeof value.title !== "string" || !value.title.trim()) return undefined;
   if (!isOneOf(categories, value.category)) return undefined;
-  if (!isOneOf(characterIds, value.character)) return undefined;
+  if (!isCharacterId(value.character)) return undefined;
   if (!isNumber(value.createdAt) || !isNumber(value.due)) return undefined;
   const task: Task = {
     id: value.id,
@@ -72,6 +95,9 @@ function sanitizeTask(value: unknown): Task | undefined {
   if (typeof value.called === "boolean") task.called = value.called;
   if (typeof value.notification === "string")
     task.notification = value.notification;
+  const deferred = optionalNumber(value.deferredUntil);
+  if (deferred === null) return undefined;
+  if (deferred !== undefined) task.deferredUntil = deferred;
   if (value.completion !== undefined) {
     if (!isObject(value.completion) || !isNumber(value.completion.at))
       return undefined;
@@ -109,14 +135,252 @@ function sanitizeSession(value: unknown): Session | undefined {
   return session;
 }
 
-type Parsed = { data: Data; dropped: number };
+function sanitizeEvent(value: unknown): BehaviorEvent | undefined {
+  if (!isObject(value)) return undefined;
+  if (typeof value.id !== "string" || !value.id) return undefined;
+  if (typeof value.actionId !== "string" || !value.actionId) return undefined;
+  if (!isOneOf(behaviorKinds, value.kind) || !isNumber(value.at))
+    return undefined;
+  const event: BehaviorEvent = {
+    id: value.id,
+    actionId: value.actionId,
+    kind: value.kind,
+    at: value.at,
+  };
+  if (typeof value.taskId === "string") event.taskId = value.taskId;
+  if (isCharacterId(value.characterId)) event.characterId = value.characterId;
+  if (typeof value.source === "string") event.source = value.source;
+  if (isOneOf(excuseTypes, value.excuseType)) event.excuseType = value.excuseType;
+  return event;
+}
 
-/**
- * 저장 문자열 → 데이터.
- * 형식 자체가 깨졌으면 null(초기화 필요), 일부 항목만 깨졌으면 그 항목만 버리고
- * dropped에 개수를 남긴다(원본은 호출부가 백업).
- */
-function parse(raw: string): Parsed | null {
+function sanitizeOutcome(value: unknown): DeadlineOutcome | undefined {
+  if (!isObject(value)) return undefined;
+  if (typeof value.taskId !== "string" || !value.taskId) return undefined;
+  if (!isCharacterId(value.characterId)) return undefined;
+  if (!isNumber(value.due) || !isNumber(value.at)) return undefined;
+  if (value.result !== "achieved" && value.result !== "missed")
+    return undefined;
+  const outcome: DeadlineOutcome = {
+    taskId: value.taskId,
+    characterId: value.characterId,
+    due: value.due,
+    result: value.result,
+    at: value.at,
+    counted: value.counted === true,
+  };
+  if (isNumber(value.completedAt)) outcome.completedAt = value.completedAt;
+  return outcome;
+}
+
+function sanitizeTick(value: unknown): LoanTick | undefined {
+  if (!isObject(value)) return undefined;
+  if (!isOneOf(loanTickIds, value.id) || !isNumber(value.at)) return undefined;
+  const tick: LoanTick = { id: value.id, at: value.at };
+  if (isNumber(value.doneAt)) tick.doneAt = value.doneAt;
+  if (typeof value.notification === "string")
+    tick.notification = value.notification;
+  return tick;
+}
+
+function sanitizeLoan(value: unknown): DopamineLoan | undefined {
+  if (!isObject(value)) return undefined;
+  if (typeof value.id !== "string" || !value.id) return undefined;
+  if (typeof value.taskId !== "string" || !value.taskId) return undefined;
+  if (!isCharacterId(value.characterId)) return undefined;
+  if (typeof value.actionId !== "string" || !value.actionId) return undefined;
+  if (
+    !isNumber(value.takenAt) ||
+    !isNumber(value.returnAt) ||
+    !isNumber(value.principalMinutes) ||
+    !isNumber(value.tickMinutes) ||
+    !Array.isArray(value.ticks)
+  )
+    return undefined;
+  const ticks = value.ticks
+    .map(sanitizeTick)
+    .filter((t): t is LoanTick => t !== undefined);
+  if (ticks.length === 0) return undefined;
+  const loan: DopamineLoan = {
+    id: value.id,
+    taskId: value.taskId,
+    characterId: value.characterId,
+    actionId: value.actionId,
+    takenAt: value.takenAt,
+    returnAt: value.returnAt,
+    principalMinutes: value.principalMinutes,
+    tickMinutes: value.tickMinutes,
+    ticks,
+  };
+  if (isNumber(value.closedAt)) loan.closedAt = value.closedAt;
+  if (
+    value.closedReason === "repaid" ||
+    value.closedReason === "task_done" ||
+    value.closedReason === "cancelled"
+  )
+    loan.closedReason = value.closedReason;
+  return loan;
+}
+
+function sanitizeCharacterState(value: unknown): CharacterState | undefined {
+  if (!isObject(value)) return undefined;
+  if (!isCharacterId(value.characterId) || !isNumber(value.failures))
+    return undefined;
+  const state: CharacterState = {
+    characterId: value.characterId,
+    failures: Math.max(0, Math.floor(value.failures)),
+  };
+  for (const field of ["runawayAt", "returnedAt", "lastOutcomeDue"] as const) {
+    const n = optionalNumber(value[field]);
+    if (n === null) return undefined;
+    if (n !== undefined) state[field] = n;
+  }
+  return state;
+}
+
+function sanitizeMission(value: unknown): ReturnMission | undefined {
+  if (!isObject(value)) return undefined;
+  if (typeof value.id !== "string" || !value.id) return undefined;
+  if (!isCharacterId(value.characterId)) return undefined;
+  if (typeof value.title !== "string" || !value.title) return undefined;
+  if (!isNumber(value.createdAt)) return undefined;
+  const mission: ReturnMission = {
+    id: value.id,
+    characterId: value.characterId,
+    title: value.title,
+    createdAt: value.createdAt,
+  };
+  if (value.verification !== undefined) {
+    if (!isObject(value.verification) || !isNumber(value.verification.at))
+      return undefined;
+    if (
+      value.verification.kind === "photo" &&
+      typeof value.verification.uri === "string" &&
+      value.verification.uri
+    )
+      mission.verification = { kind: "photo", uri: value.verification.uri, at: value.verification.at };
+    else if (value.verification.kind === "hold")
+      mission.verification = { kind: "hold", at: value.verification.at };
+    else return undefined;
+  }
+  if (isNumber(value.completedAt)) mission.completedAt = value.completedAt;
+  return mission;
+}
+
+function sanitizeCustomCharacter(value: unknown): CustomCharacter | undefined {
+  if (!isObject(value)) return undefined;
+  if (!isCharacterId(value.id) || isPresetCharacter(value.id)) return undefined;
+  if (typeof value.name !== "string" || !value.name.trim()) return undefined;
+  if (!isOneOf(presetCharacters, value.tone)) return undefined;
+  if (!isNumber(value.createdAt)) return undefined;
+  const custom: CustomCharacter = {
+    id: value.id,
+    name: value.name.slice(0, 20),
+    tone: value.tone,
+    createdAt: value.createdAt,
+  };
+  if (typeof value.photoUri === "string") custom.photoUri = value.photoUri;
+  return custom;
+}
+
+function sanitizeWidget(value: unknown): WidgetSnapshot | undefined {
+  if (!isObject(value)) return undefined;
+  if (!isNumber(value.generatedAt) || !isNumber(value.dueToday)) return undefined;
+  if (!isNumber(value.debtMinutes) || typeof value.link !== "string")
+    return undefined;
+  if (typeof value.line !== "string") return undefined;
+  const widget: WidgetSnapshot = {
+    generatedAt: value.generatedAt,
+    dueToday: value.dueToday,
+    debtMinutes: value.debtMinutes,
+    line: value.line,
+    link: value.link,
+  };
+  if (isObject(value.nearest)) {
+    const n = value.nearest;
+    if (
+      typeof n.taskId === "string" &&
+      typeof n.title === "string" &&
+      isNumber(n.minutesLeft) &&
+      isCharacterId(n.characterId)
+    )
+      widget.nearest = {
+        taskId: n.taskId,
+        title: n.title,
+        minutesLeft: n.minutesLeft,
+        characterId: n.characterId,
+      };
+  }
+  if (isObject(value.runaway)) {
+    const r = value.runaway;
+    if (
+      isCharacterId(r.characterId) &&
+      typeof r.name === "string" &&
+      typeof r.mission === "string"
+    )
+      widget.runaway = {
+        characterId: r.characterId,
+        name: r.name,
+        mission: r.mission,
+      };
+  }
+  return widget;
+}
+
+function sanitizeEntitlements(value: unknown): EntitlementCache {
+  const fallback: EntitlementCache = {
+    pro: false,
+    packs: [],
+    updatedAt: 0,
+    source: "none",
+  };
+  if (!isObject(value)) return fallback;
+  const packs = Array.isArray(value.packs)
+    ? value.packs.filter(isPresetCharacter)
+    : [];
+  const ent: EntitlementCache = {
+    pro: value.pro === true,
+    packs: [...new Set(packs)],
+    updatedAt: isNumber(value.updatedAt) ? value.updatedAt : 0,
+    source:
+      value.source === "store" || value.source === "cache" ? value.source : "none",
+  };
+  if (isNumber(value.proExpiresAt)) ent.proExpiresAt = value.proExpiresAt;
+  return ent;
+}
+
+type Parsed<T> = { data: T; dropped: number };
+
+function collect<T>(
+  list: unknown,
+  sanitize: (value: unknown) => T | undefined,
+  dedupe?: (value: T) => string,
+): { items: T[]; dropped: number } {
+  if (!Array.isArray(list)) return { items: [], dropped: 0 };
+  const items: T[] = [];
+  const seen = new Set<string>();
+  let dropped = 0;
+  for (const item of list) {
+    const value = sanitize(item);
+    if (!value) {
+      dropped++;
+      continue;
+    }
+    if (dedupe) {
+      const id = dedupe(value);
+      if (seen.has(id)) {
+        dropped++;
+        continue;
+      }
+      seen.add(id);
+    }
+    items.push(value);
+  }
+  return { items, dropped };
+}
+
+/** 저장 문자열 → v2 데이터. 형식이 깨졌으면 null(초기화 필요). */
+function parse(raw: string): Parsed<AppDataV2> | null {
   let value: unknown;
   try {
     value = JSON.parse(raw);
@@ -124,28 +388,81 @@ function parse(raw: string): Parsed | null {
     return null;
   }
   if (!isObject(value)) return null;
-  if (value.version !== 1) return null;
+  if (value.version !== 2) return null;
   if (!Array.isArray(value.tasks) || !Array.isArray(value.sessions))
     return null;
-  const tasks: Task[] = [];
-  const sessions: Session[] = [];
   let dropped = 0;
-  for (const item of value.tasks) {
-    const task = sanitizeTask(item);
-    task ? tasks.push(task) : dropped++;
+  const tasks = collect(value.tasks, sanitizeTask, (t) => t.id);
+  const sessions = collect(value.sessions, sanitizeSession, (s) => s.id);
+  const events = collect(value.events, sanitizeEvent, (e) => e.actionId);
+  const outcomes = collect(value.outcomes, sanitizeOutcome, (o) => o.taskId);
+  const loans = collect(value.loans, sanitizeLoan, (l) => l.id);
+  const characterStates = collect(
+    value.characterStates,
+    sanitizeCharacterState,
+    (s) => s.characterId,
+  );
+  const missions = collect(value.missions, sanitizeMission, (m) => m.id);
+  const customCharacters = collect(
+    value.customCharacters,
+    sanitizeCustomCharacter,
+    (c) => c.id,
+  );
+  for (const part of [
+    tasks,
+    sessions,
+    events,
+    outcomes,
+    loans,
+    characterStates,
+    missions,
+    customCharacters,
+  ])
+    dropped += part.dropped;
+
+  const data: AppDataV2 = {
+    version: 2,
+    onboarded: value.onboarded === true,
+    tasks: tasks.items,
+    sessions: sessions.items,
+    events: events.items.slice(-maxEvents),
+    outcomes: outcomes.items,
+    loans: loans.items,
+    characterStates: characterStates.items,
+    missions: missions.items,
+    customCharacters: customCharacters.items,
+    entitlements: sanitizeEntitlements(value.entitlements),
+    judgedFrom: isNumber(value.judgedFrom) ? value.judgedFrom : 0,
+  };
+  if (value.widget !== undefined) {
+    const widget = sanitizeWidget(value.widget);
+    if (widget) data.widget = widget;
+    else dropped++;
   }
-  for (const item of value.sessions) {
-    const session = sanitizeSession(item);
-    session ? sessions.push(session) : dropped++;
+  return { data, dropped };
+}
+
+/** v1 저장 문자열 → 검증된 DataV1. 항목 단위로 깨진 것은 버린다. */
+function parseV1(raw: string): Parsed<DataV1> | null {
+  let value: unknown;
+  try {
+    value = JSON.parse(raw);
+  } catch {
+    return null;
   }
+  if (!isObject(value) || value.version !== 1) return null;
+  if (!Array.isArray(value.tasks) || !Array.isArray(value.sessions))
+    return null;
+  const tasks = collect(value.tasks, sanitizeTask, (t) => t.id);
+  const sessions = collect(value.sessions, sanitizeSession, (s) => s.id);
   return {
     data: {
       version: 1,
       onboarded: value.onboarded === true,
-      tasks,
-      sessions,
+      tasks: tasks.items,
+      sessions: sessions.items,
     },
-    dropped,
+    dropped: tasks.dropped + sessions.dropped,
   };
 }
 
@@ -157,42 +474,66 @@ async function backup(raw: string) {
   }
 }
 
-export type Recovery = "ok" | "repaired" | "reset";
+async function save(data: AppDataV2) {
+  await AsyncStorage.setItem(key, JSON.stringify(data)).catch(() => {});
+}
+
+export type Recovery = "ok" | "repaired" | "reset" | "migrated";
 
 /**
  * 앱 시작 시 1회. 어떤 경우에도 "영구 진입 불가"로 끝나지 않게 한다.
- * - 저장소 읽기 자체가 실패하면 예외를 그대로 올려 화면이 초기화 버튼을 보여 준다.
- * - 내용이 깨졌으면 원본을 백업하고 빈 데이터로 기동한다(reset).
+ * - v2가 없고 v1이 있으면 v1을 검증해 v2로 이관하고 저장한다(migrated).
+ * - v2가 깨졌으면 원본을 백업하고 빈 데이터로 기동한다(reset).
  * - 일부 항목만 깨졌으면 그 항목만 버리고 정리된 상태를 다시 저장한다(repaired).
  */
 export async function hydrate(): Promise<Recovery> {
   const raw = await AsyncStorage.getItem(key);
-  if (!raw) return "ok";
-  const parsed = parse(raw);
-  if (!parsed) {
-    await backup(raw);
-    publish(empty);
+  if (raw) {
+    const parsed = parse(raw);
+    if (!parsed) {
+      await backup(raw);
+      const blank = emptyData();
+      await save(blank);
+      publish(blank);
+      return "reset";
+    }
+    if (parsed.dropped > 0) {
+      await backup(raw);
+      await save(parsed.data);
+      publish(parsed.data);
+      return "repaired";
+    }
+    publish(parsed.data);
+    return "ok";
+  }
+
+  const legacy = await AsyncStorage.getItem(legacyKey);
+  if (!legacy) return "ok";
+  const v1 = parseV1(legacy);
+  if (!v1) {
+    await backup(legacy);
+    const blank = emptyData();
+    await save(blank);
+    publish(blank);
     return "reset";
   }
-  if (parsed.dropped > 0) {
-    await backup(raw);
-    await AsyncStorage.setItem(key, JSON.stringify(parsed.data)).catch(() => {});
-    publish(parsed.data);
-    return "repaired";
-  }
-  publish(parsed.data);
-  return "ok";
+  const migrated = migrateV1(v1.data, Date.now());
+  if (v1.dropped > 0) await backup(legacy);
+  await save(migrated);
+  publish(migrated);
+  return "migrated";
 }
 
 /** 오류 화면의 "데이터 초기화" — 원본은 백업하고 빈 데이터로 되돌린다. */
 export async function reset() {
   const raw = await AsyncStorage.getItem(key).catch(() => null);
   if (raw) await backup(raw);
-  await AsyncStorage.setItem(key, JSON.stringify(empty)).catch(() => {});
-  publish(empty);
+  const blank = emptyData(Date.now());
+  await AsyncStorage.setItem(key, JSON.stringify(blank)).catch(() => {});
+  publish(blank);
 }
 
-export function update(change: (data: Data) => Data) {
+export function update(change: (data: AppDataV2) => AppDataV2) {
   const transaction = queue.then(async () => {
     const next = change(current);
     if (next === current) return;

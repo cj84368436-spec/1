@@ -1,11 +1,13 @@
-import { focusDone, remind, cancel } from "../src/services/notifications";
-import type { Task } from "../src/domain/types";
+import { focusDone, loanInterest, remind, cancel } from "../src/services/notifications";
+import type { AppDataV2, Task } from "../src/domain/types";
+import { emptyData } from "../src/domain/types";
 
 jest.mock("expo-notifications", () => ({
   setNotificationHandler: jest.fn(),
   scheduleNotificationAsync: jest.fn(async () => "scheduled-id"),
   cancelScheduledNotificationAsync: jest.fn(async () => {}),
   setNotificationChannelAsync: jest.fn(async () => {}),
+  setNotificationCategoryAsync: jest.fn(async () => {}),
   getPermissionsAsync: jest.fn(async () => ({ granted: true })),
   requestPermissionsAsync: jest.fn(async () => ({ granted: true })),
   AndroidImportance: { HIGH: 4 },
@@ -22,6 +24,7 @@ const N = require("expo-notifications") as {
 };
 
 const now = Date.now();
+const data: AppDataV2 = emptyData();
 const task: Task = {
   id: "a",
   title: "서론 쓰기",
@@ -35,7 +38,7 @@ beforeEach(() => jest.clearAllMocks());
 
 test("집중 타이머는 끝나는 시각에 종료 알림을 예약한다", async () => {
   const end = now + 25 * 60000;
-  await focusDone(task, end);
+  await focusDone(data, task, end);
   expect(N.scheduleNotificationAsync).toHaveBeenCalledWith({
     content: expect.objectContaining({
       title: "지도교수님 · 집중 끝",
@@ -46,17 +49,58 @@ test("집중 타이머는 끝나는 시각에 종료 알림을 예약한다", as
 });
 
 test("마감 전화는 마감 10분 전에 예약하고, 이미 10분 안이면 예약하지 않는다", async () => {
-  await remind(task);
+  await remind(data, task);
   expect(N.scheduleNotificationAsync).toHaveBeenLastCalledWith(
     expect.objectContaining({
       trigger: expect.objectContaining({
         date: new Date(task.due - 600000),
       }),
+      content: expect.objectContaining({
+        categoryIdentifier: "jebal-deadline",
+      }),
     }),
   );
   N.scheduleNotificationAsync.mockClear();
-  await remind({ ...task, due: Date.now() + 60000 });
+  await remind(data, { ...task, due: Date.now() + 60000 });
   expect(N.scheduleNotificationAsync).not.toHaveBeenCalled();
+});
+
+test("도파민 사채로 유예하면 알림도 복귀 시각까지 미룬다", async () => {
+  const deferred = { ...task, deferredUntil: task.due - 1000 };
+  await remind(data, deferred);
+  expect(N.scheduleNotificationAsync).toHaveBeenLastCalledWith(
+    expect.objectContaining({
+      trigger: expect.objectContaining({
+        date: new Date(task.due - 1000),
+      }),
+    }),
+  );
+});
+
+test("이자 재촉은 복귀 직후와 5분 뒤 두 회차로, 회당 두 줄을 예약한다", async () => {
+  const loan = {
+    id: "l1",
+    taskId: "a",
+    characterId: "professor" as const,
+    actionId: "loan:a",
+    takenAt: now,
+    returnAt: now + 900000,
+    principalMinutes: 15,
+    tickMinutes: 5,
+    ticks: [
+      { id: "first" as const, at: now + 900000 },
+      { id: "second" as const, at: now + 1200000 },
+    ],
+  };
+  await loanInterest(data, task, loan, loan.ticks[0]);
+  const first = N.scheduleNotificationAsync.mock.calls[0][0];
+  expect(first.trigger.date).toEqual(new Date(now + 900000));
+  expect(first.content.data).toMatchObject({ kind: "loan", tickId: "first" });
+  expect(first.content.body.split("\n")).toHaveLength(2);
+  await loanInterest(data, task, loan, loan.ticks[1]);
+  const second = N.scheduleNotificationAsync.mock.calls[1][0];
+  expect(second.trigger.date).toEqual(new Date(now + 1200000));
+  expect(second.content.body).not.toBe(first.content.body);
 });
 
 test("예약 id가 없으면 취소는 조용히 넘어간다", async () => {

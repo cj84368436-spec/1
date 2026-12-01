@@ -6,11 +6,13 @@ import {
   Label,
   Page,
   Title,
+  row,
   useClock,
 } from "../src/features/ui";
 import { useData } from "../src/services/store";
 import { weekReport } from "../src/domain/rules";
-import { characters } from "../src/content/characters";
+import { rateLabel, weeklyMetrics } from "../src/domain/report";
+import { characterInfo } from "../src/content/characters";
 import { line } from "../src/content/select";
 import { CharacterAvatar } from "../src/features/CharacterAvatar";
 import type { Proof } from "../src/domain/types";
@@ -27,7 +29,9 @@ export default function Report() {
     now = useClock(),
     { taskId } = useLocalSearchParams<{ taskId?: string }>();
   const t = data.tasks.find((t) => t.id === taskId),
-    result = weekReport(data.tasks, now);
+    base = weekReport(data.tasks, now),
+    metrics = weeklyMetrics(data, now),
+    info = t ? characterInfo(data, t.character) : undefined;
   const proof = t?.completion?.proof,
     session =
       proof?.kind === "focus"
@@ -36,15 +40,15 @@ export default function Report() {
   return (
     <Page>
       <Label>제발좀해</Label>
-      <Title>주간 성적표</Title>
-      {t?.completion && (
+      <Title>게으름 성적표</Title>
+      {t?.completion && info && (
         <Card tone="#DCEFE2">
           <View style={{ flexDirection: "row", alignItems: "center", gap: 10 }}>
-            <CharacterAvatar character={t.character} stage="calm" size={44} />
-            <Label>{characters[t.character].name}</Label>
+            <CharacterAvatar info={info} stage="calm" size={44} />
+            <Label>{info.name}</Label>
           </View>
           <Text style={{ fontSize: 22, fontWeight: "700" }}>
-            {line(t.character, "praise", t.completion.at)}
+            {line(info.tone, "praise", t.completion.at, info.tone)}
           </Text>
           {proof?.kind === "photo" && (
             <Image
@@ -62,15 +66,57 @@ export default function Report() {
           <Label>{new Date(t.completion.at).toLocaleString("ko-KR")}</Label>
         </Card>
       )}
+
       <Card>
         <Label>이번 주 마감 · 월요일부터 일요일까지</Label>
-        <Title>달성 {result.achieved}건</Title>
+        <Title>달성률 {rateLabel(metrics.achievementRate)}</Title>
         <Label>
-          실패 {result.failed}건　·　진행 중 {result.pending}건
+          달성 {metrics.achieved}건　·　실패 {metrics.failed}건　·　진행 중{" "}
+          {metrics.pending}건
         </Label>
-        <Label>실패 {result.failed}건에는 지각 완료 {result.late}건이 포함돼요.</Label>
+        <Label>
+          실패 {metrics.failed}건에는 지각 완료 {metrics.late}건이 포함돼요.
+        </Label>
+        {metrics.achievementRate === null && (
+          <Label>
+            아직 집계할 마감이 없어요. 마감이 지나야 달성률이 계산돼요.
+          </Label>
+        )}
       </Card>
-      <Button title="홈으로" onPress={() => router.dismissTo("/home")} />
+
+      <Card tone="#EFE3DA">
+        <Label>이번 주의 흔적</Label>
+        <Label>
+          미룬 {metrics.postponed}회　·　도망 {metrics.escapes}회　·　거절{" "}
+          {metrics.declined}회
+        </Label>
+        <Label>딴짓 빚 {metrics.loanDebtMinutes}분　·　가출 {metrics.runaways}회</Label>
+        <Label>
+          미룬 횟수는 미루기·대출을 고른 횟수, 도망 횟수는 집중 중 앱을 나간
+          횟수예요.
+        </Label>
+      </Card>
+
+      {metrics.character && (
+        <Card tone="#F6D7C8">
+          <Label>{metrics.character.name}의 한줄평</Label>
+          <Text style={{ fontSize: 21, fontWeight: "700", lineHeight: 30 }}>
+            {metrics.character.comment}
+          </Text>
+        </Card>
+      )}
+
+      <View style={row}>
+        <Button
+          title="공유 카드 만들기"
+          onPress={() => router.push("/report/share")}
+        />
+        <Button
+          secondary
+          title="홈으로"
+          onPress={() => router.dismissTo("/home")}
+        />
+      </View>
     </Page>
   );
 }

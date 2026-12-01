@@ -1,10 +1,18 @@
 import { useRef, useState } from "react";
-import { Alert, Platform, TextInput, View } from "react-native";
+import { Alert, Platform, Text, TextInput, View } from "react-native";
 import Picker from "@react-native-community/datetimepicker";
 import { router } from "expo-router";
 import { randomUUID } from "expo-crypto";
-import { categories, Category, Character, Task } from "../../src/domain/types";
-import { characters } from "../../src/content/characters";
+import {
+  categories,
+  Category,
+  CharacterId,
+  presetCharacters,
+  Task,
+} from "../../src/domain/types";
+import { characterInfo } from "../../src/content/characters";
+import { line } from "../../src/content/select";
+import { ownsCharacter } from "../../src/domain/entitlements";
 import {
   Button,
   Card,
@@ -13,21 +21,32 @@ import {
   Title,
   failure,
   row,
+  useClock,
 } from "../../src/features/ui";
 import { permission, remind, cancel } from "../../src/services/notifications";
-import { update } from "../../src/services/store";
+import { useData, update } from "../../src/services/store";
+import { CharacterAvatar } from "../../src/features/CharacterAvatar";
 export default function NewTask() {
-  const [title, setTitle] = useState(""),
+  const data = useData(),
+    now = useClock(),
+    [title, setTitle] = useState(""),
     [category, setCategory] = useState<Category>(categories[0]),
-    [character, setCharacter] = useState<Character>("mom");
+    [character, setCharacter] = useState<CharacterId>("mom");
   const [due, setDue] = useState(() => new Date(Date.now() + 3600000)),
     [mode, setMode] = useState<"date" | "time" | null>(null);
   const lock = useRef(false);
   const [saving, setSaving] = useState(false);
+  const options: CharacterId[] = [
+    ...presetCharacters,
+    ...data.customCharacters.map((c) => c.id),
+  ];
+
   async function save() {
     if (lock.current) return;
     if (!title.trim() || +due <= Date.now())
       return Alert.alert("제목과 미래의 마감 시각을 입력해 주세요.");
+    if (!ownsCharacter(data.entitlements, character, now))
+      return Alert.alert("아직 열리지 않은 캐릭터예요", "스토어에서 팩이나 Pro를 확인해 주세요.");
     lock.current = true;
     setSaving(true);
     const task: Task = {
@@ -42,7 +61,7 @@ export default function NewTask() {
       let allowed = false;
       try {
         allowed = await permission();
-        if (allowed) task.notification = await remind(task);
+        if (allowed) task.notification = await remind(data, task);
       } catch {
         allowed = false;
       }
@@ -134,25 +153,43 @@ export default function NewTask() {
       </Card>
       <Label>담당 캐릭터</Label>
       <View style={row}>
-        {(Object.keys(characters) as Character[]).map((id) => {
-          const c = characters[id];
+        {options.map((id) => {
+          const info = characterInfo(data, id);
+          const owned = ownsCharacter(data.entitlements, id, now);
           return (
-            <Button
+            <View
               key={id}
-              secondary={id !== character}
-              disabled={!c.free}
-              title={c.icon + " " + c.name + (c.free ? "" : " 🔒")}
-              onPress={() => setCharacter(id)}
-            />
+              style={{ alignItems: "center", gap: 4, minWidth: 96 }}
+            >
+              <CharacterAvatar info={info} stage="calm" size={44} />
+              <Button
+                title={info.name + (owned ? "" : " 🔒")}
+                secondary={id !== character}
+                onPress={() => {
+                  if (!owned) {
+                    Alert.alert(
+                      info.name + "은 아직 잠겨 있어요",
+                      `"${line(info.tone, "urgent", 0)}"\n\nPro 구독 또는 단건 팩으로 열 수 있어요. 가격은 스토어에서 확인해 주세요.`,
+                      [
+                        { text: "닫기", style: "cancel" },
+                        {
+                          text: "스토어",
+                          onPress: () => router.push("/store"),
+                        },
+                      ],
+                    );
+                    return;
+                  }
+                  setCharacter(id);
+                }}
+              />
+            </View>
           );
         })}
       </View>
+      <Button secondary title="나만의 캐릭터 만들기" onPress={() => router.push("/characters/custom")} />
       <Button title="등록하기" disabled={saving} onPress={save} />
-      <Button
-        secondary
-        title="홈으로"
-        onPress={() => router.replace("/home")}
-      />
+      <Button secondary title="홈으로" onPress={() => router.replace("/home")} />
     </Page>
   );
 }

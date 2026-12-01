@@ -1,29 +1,35 @@
 import React, { useCallback, useEffect, useState } from "react";
 import { Stack } from "expo-router";
-import { Alert, Text, View } from "react-native";
+import { Alert, Pressable, Text, View } from "react-native";
 import {
   SafeAreaProvider,
   useSafeAreaInsets,
 } from "react-native-safe-area-context";
 import { hydrate, reset } from "../src/services/store";
-import { Banner, Button, Page, Label } from "../src/features/ui";
+import { Banner, Button, Page, Label, NoticeAction } from "../src/features/ui";
 import { useLifecycle } from "../src/services/lifecycle";
+import { setupCategories } from "../src/services/notifications";
 
 const recovered: Record<string, string> = {
   reset: "저장 데이터가 손상되어 새로 시작했어요. 이전 기록은 기기에 백업해 뒀어요.",
   repaired: "저장 데이터 일부가 손상되어 그 항목만 정리했어요.",
+  migrated: "이전 버전의 할 일과 집중 기록을 새 형식으로 옮겼어요.",
 };
 
-function Routes({ notice: initial }: { notice?: string }) {
-  const [notice, set] = useState<{ message: string } | null>(
-    initial ? { message: initial } : null,
+function Routes({ notice: initial }: { notice?: { message: string } }) {
+  const [notice, set] = useState<{
+    message: string;
+    action?: NoticeAction;
+  } | null>(initial ? { message: initial.message } : null);
+  const banner = useCallback(
+    (message: string, action?: NoticeAction) => set({ message, action }),
+    [],
   );
-  const banner = useCallback((message: string) => set({ message }), []);
   useLifecycle(banner);
   const insets = useSafeAreaInsets();
   useEffect(() => {
     if (notice) {
-      const t = setTimeout(() => set(null), 3600);
+      const t = setTimeout(() => set(null), 4200);
       return () => clearTimeout(t);
     }
   }, [notice]);
@@ -34,12 +40,15 @@ function Routes({ notice: initial }: { notice?: string }) {
           screenOptions={({ route }) => ({
             headerShown: false,
             presentation:
-              route.name === "call/[taskId]" ? "fullScreenModal" : "card",
+              route.name === "call/[taskId]" ||
+              route.name === "excuse/[taskId]" ||
+              route.name === "loan/[taskId]"
+                ? "fullScreenModal"
+                : "card",
           })}
         />
         {notice && (
           <View
-            pointerEvents="none"
             style={{
               position: "absolute",
               left: 16,
@@ -48,6 +57,7 @@ function Routes({ notice: initial }: { notice?: string }) {
               backgroundColor: "#662D29",
               padding: 16,
               borderRadius: 14,
+              gap: 10,
             }}
           >
             <Text
@@ -56,6 +66,27 @@ function Routes({ notice: initial }: { notice?: string }) {
             >
               {notice.message}
             </Text>
+            {notice.action && (
+              <Pressable
+                accessibilityRole="button"
+                onPress={() => {
+                  const run = notice.action?.run;
+                  set(null);
+                  run?.();
+                }}
+                style={{
+                  alignSelf: "flex-start",
+                  backgroundColor: "#F4E3DE",
+                  paddingHorizontal: 14,
+                  paddingVertical: 8,
+                  borderRadius: 10,
+                }}
+              >
+                <Text style={{ color: "#662D29", fontWeight: "800" }}>
+                  {notice.action.label}
+                </Text>
+              </Pressable>
+            )}
           </View>
         )}
       </View>
@@ -76,6 +107,10 @@ export default function Layout() {
       .catch(() => set("error"));
   };
   useEffect(load, []);
+  // 앱을 열 때마다 마감 알림의 [열기 / 미루기] 버튼을 준비해 둔다.
+  useEffect(() => {
+    void setupCategories();
+  }, []);
   const clear = () =>
     Alert.alert(
       "저장 데이터를 초기화할까요?",
@@ -100,7 +135,7 @@ export default function Layout() {
   return (
     <SafeAreaProvider>
       {state === "ready" ? (
-        <Routes notice={notice} />
+        <Routes notice={notice ? { message: notice } : undefined} />
       ) : (
         <Page>
           <Label>
