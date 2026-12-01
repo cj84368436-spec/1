@@ -55,10 +55,14 @@ export default function Home() {
           text: "지우기",
           style: "destructive",
           onPress: () => {
+            const pending = data.sessions.filter(
+              (s) => s.taskId === t.id && s.notification,
+            );
             void update((d) => remove(d, t.id))
               .then(() => {
                 dropPhoto(t);
                 void cancel(t.notification).catch(() => {});
+                pending.forEach((s) => void cancel(s.notification).catch(() => {}));
               })
               .catch(failure);
           },

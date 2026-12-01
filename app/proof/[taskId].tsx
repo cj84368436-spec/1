@@ -43,6 +43,10 @@ export default function ProofScreen() {
     const saved = snapshot().tasks.find((t) => t.id === id);
     if (!saved?.completion) throw Error("인증 조건 미충족");
     void cancel(saved.notification).catch(() => {});
+    // 사진·양심 체크로 먼저 끝냈으면 아직 안 울린 집중 종료 알림은 지운다.
+    for (const s of snapshot().sessions)
+      if (s.taskId === id && s.notification && s.end > Date.now())
+        void cancel(s.notification).catch(() => {});
     router.replace({ pathname: "/report", params: { taskId: id } });
   }
   async function submit(proof?: Proof) {
