@@ -5,12 +5,14 @@ import { File } from "expo-file-system";
 import { useData, update } from "../src/services/store";
 import { dayLabel, remove, stage, uncomplete } from "../src/domain/rules";
 import { characterInfo } from "../src/content/characters";
-import { line } from "../src/content/select";
+import { line, linesFor } from "../src/content/select";
+import { idleLines } from "../src/content/lines";
 import { CharacterAvatar } from "../src/features/CharacterAvatar";
+import { WalkingCharacterStage } from "../src/features/WalkingCharacterStage";
 import { cancel } from "../src/services/notifications";
 import { Task } from "../src/domain/types";
 import { canBorrow, runningLoan } from "../src/domain/loans";
-import { runawayCharacters } from "../src/domain/state";
+import { isRunaway, runawayCharacters } from "../src/domain/state";
 import { activeMission } from "../src/domain/missions";
 import { needsReassign } from "../src/domain/entitlements";
 import { buildWidget, widgetLines } from "../src/services/widget";
@@ -55,6 +57,18 @@ export default function Home() {
     .sort((a, b) => b.completion!.at - a.completion!.at);
   const first = tasks[0];
   const runaways = runawayCharacters(data);
+  // 무대에 세울 캐릭터: 아직 가출하지 않은 가장 급한 할 일의 담당 → 마지막으로 쓴 캐릭터.
+  const roamTask = tasks.find((t) => !isRunaway(data, t.character));
+  const roamId =
+    roamTask?.character ??
+    first?.character ??
+    runaways[0]?.characterId ??
+    data.tasks[0]?.character ??
+    "mom";
+  const roam = characterInfo(data, roamId);
+  const roamRunaway = isRunaway(data, roamId);
+  const roamStage = roamTask ? stage(roamTask.due, now) : "calm";
+  const roamRoasts = roamTask ? linesFor(roamId, roamStage, roam.tone) : idleLines;
   const loan = runningLoan(data, now);
   const loanTask = loan ? data.tasks.find((t) => t.id === loan.taskId) : undefined;
   const widget = widgetLines(buildWidget(data, now));
@@ -108,6 +122,12 @@ export default function Home() {
     <Page tone={first ? moods[stage(first.due, now)][2] : undefined}>
       <Label>제발좀해</Label>
       <Title>내 할 일</Title>
+      <WalkingCharacterStage
+        info={roam}
+        stage={roamStage}
+        mode={roamRunaway ? "runaway" : roamTask ? "walk" : "idle"}
+        roasts={roamRoasts}
+      />
       <View style={row}>
         <Button title="＋ 할 일 등록" onPress={() => router.push("/tasks/new")} />
         <Button

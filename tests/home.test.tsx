@@ -123,6 +123,20 @@ test("미루기·대출 진입 버튼과 위젯 미리보기가 보인다", () =
   expect(screen.getByText("오늘 마감 1건")).toBeTruthy();
 });
 
+test("홈 위쪽 무대에 가장 급한 할 일의 캐릭터가 잔소리를 띄운다", () => {
+  render(<Home />);
+  expect(screen.getByTestId("walking-stage")).toBeTruthy();
+  expect(screen.getByLabelText("지도교수님 다른 잔소리 듣기")).toBeTruthy();
+});
+
+test("할 일이 없으면 대표 캐릭터가 산책하며 등록을 권한다", () => {
+  mockData = { ...mockData, tasks: [] };
+  render(<Home />);
+  expect(screen.getByTestId("walking-stage")).toBeTruthy();
+  expect(screen.getByText(/할 일이 하나도 없네|다음 할 일을 등록해 봐/)).toBeTruthy();
+  expect(screen.getByText("남은 할 일이 없어요. 새 할 일을 등록해 보세요.")).toBeTruthy();
+});
+
 test("가출한 캐릭터는 홈에 빈자리 카드로 남고 복귀 미션으로 이어진다", () => {
   mockData = {
     ...mockData,
@@ -134,4 +148,7 @@ test("가출한 캐릭터는 홈에 빈자리 카드로 남고 복귀 미션으�
   expect(screen.getByText(/지도교수님.*나갔어요/)).toBeTruthy();
   expect(screen.getByText("복귀 미션 고르기")).toBeTruthy();
   expect(screen.getByText(/나갔어요/)).toBeTruthy();
+  // 무대에도 캐릭터 대신 빈자리가 남는다.
+  expect(screen.getByText("지도교수님 · 자리 비움")).toBeTruthy();
+  expect(screen.queryByLabelText("지도교수님 다른 잔소리 듣기")).toBeNull();
 });

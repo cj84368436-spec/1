@@ -27,3 +27,14 @@ export const lines = {
   roommate: book(ROASTS.roommate),
   ex: book(ROASTS.ex),
 } satisfies DialogueBook;
+
+/**
+ * 할 일이 하나도 없을 때 홈 무대에서 대표 캐릭터가 산책하며 중얼거리는 말.
+ * 특정 캐릭터 대사가 아니라 앱 전체가 같이 쓰는 유도 문구다(캐릭터 이름을 부르지 않는다).
+ */
+export const idleLines = [
+  "할 일이 하나도 없네. 이렇게 조용하면 나는 뭘 감시하지?",
+  "다음 할 일을 등록해 봐. 지켜볼 거리가 있어야 내가 일하는 거지.",
+  "지금 이 여유, 마감 10분 전에 다 써버리지 마.",
+  "빈손으로 앉아 있네. 새 할 일 하나, 지금 올려 둘까?",
+] as const;

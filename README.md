@@ -18,7 +18,7 @@ npx expo export --platform android
 |---|---|
 | `app/` | Expo Router 화면 — 홈, 할 일 등록, 가짜 전화, 집중, 인증, 성적표·공유, 변명, 사채, 복귀 미션, 스토어, 커스텀 캐릭터, 담당 변경 |
 | `src/domain/` | 저장 모델(v2)·이관, 행동 집계, 마감 확정, 변명 분류, 대출, 미션, 권한, 주간 지표 |
-| `src/features/` | 화면 조각 — 캐릭터 아바타, 3초 양심 체크, 공유 카드 |
+| `src/features/` | 화면 조각 — 캐릭터 아바타, 홈 걷는 캐릭터 무대(`WalkingCharacterStage`), 3초 양심 체크, 공유 카드 |
 | `src/content/` | 대사·미션·주간 한줄평·상품 문구 (화면과 분리) |
 | `src/services/` | 저장소, 알림, 수명주기, 위젯 스냅샷, RevenueCat, PNG 저장·공유 |
 | `modules/widget-bridge/` | 위젯 스냅샷을 네이티브 저장소로 넘기는 로컬 Expo 모듈 |
