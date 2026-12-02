@@ -50,7 +50,7 @@ const groundTone: Record<Stage, string> = {
   frenzy: "#EBB9A7",
 };
 
-export const walkingStageHeight = 250;
+export const walkingStageHeight = 254;
 const figureWidth = 104;
 const figureHeight = 118;
 const edge = 10;
@@ -371,6 +371,7 @@ export function WalkingCharacterStage({
               <Text
                 style={{
                   fontSize: 12,
+                  lineHeight: 16,
                   fontWeight: "800",
                   color: "#135746",
                   letterSpacing: -0.2,
@@ -380,7 +381,7 @@ export function WalkingCharacterStage({
               </Text>
               <Text
                 accessibilityLiveRegion="polite"
-                style={{ fontSize: 14, lineHeight: 20, color: "#20312F", fontWeight: "600" }}
+                style={{ fontSize: 14, lineHeight: 19, color: "#20312F", fontWeight: "600" }}
                 numberOfLines={3}
               >
                 {text}
