@@ -23,7 +23,7 @@ const metrics = () =>
   );
 
 test("공유 카드는 숫자와 한줄평만 담고 할 일 제목·변명 원문·사진은 담지 않는다", () => {
-  const card = shareCardData(metrics(), NOW);
+  const card = shareCardData(metrics(), NOW, "professor");
   const json = JSON.stringify(card);
   expect(json).not.toContain("민감한 논문 제목");
   expect(json).not.toContain("secret.jpg");
@@ -42,9 +42,9 @@ test("공유 카드는 숫자와 한줄평만 담고 할 일 제목·변명 원�
 });
 
 test("마감이 없으면 카드에 '집계 전'이 들어간다", () => {
-  const card = shareCardData(weeklyMetrics(data(), NOW), NOW);
+  const card = shareCardData(weeklyMetrics(data(), NOW), NOW, "mom");
   expect(card.rate).toBe("집계 전");
-  expect(card.comment).toBeNull();
+  expect(card.comment).toMatchObject({voice: "mom", text: expect.any(String)});
   expect(card.achieved + card.failed).toBe(0);
 });
 

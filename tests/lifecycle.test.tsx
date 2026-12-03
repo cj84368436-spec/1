@@ -35,6 +35,8 @@ jest.mock("expo-notifications", () => ({
     mockListener = cb;
     return { remove: jest.fn() };
   }),
+  getAllScheduledNotificationsAsync: jest.fn(async () => []),
+  getPermissionsAsync: jest.fn(async () => ({granted:false})),
   getLastNotificationResponse: jest.fn(() => null),
   clearLastNotificationResponse: jest.fn(),
   scheduleNotificationAsync: jest.fn(async () => "n"),
@@ -59,7 +61,7 @@ function Probe() {
 const now = () => Date.now();
 
 beforeEach(() => {
-  jest.useFakeTimers();
+  jest.useFakeTimers({now:new Date(2026,11,3,13)});
   (AppState as unknown as { currentState: string }).currentState = "active";
   jest
     .spyOn(AppState, "addEventListener")
@@ -73,6 +75,7 @@ beforeEach(() => {
       {
         id: "a",
         title: "서론 쓰기",
+        repeat: "none",
         category: "논문·공부",
         character: "professor",
         createdAt: now() - 1000,
@@ -117,7 +120,7 @@ test("알림의 미루기를 두 번 눌러도 미룬 횟수는 한 번만 쌓�
     notification: {
       request: {
         identifier: "notif-1",
-        content: { data: { kind: "deadline", taskId: "a" } },
+        content: { data: { kind: "deadline", taskId: "a", occurrence: JSON.stringify(["deadline","a","professor",mockData.tasks[0].due,mockData.tasks[0].due-600000]) } },
       },
     },
   };
@@ -134,7 +137,7 @@ test("알림의 미루기를 두 번 눌러도 미룬 횟수는 한 번만 쌓�
   );
 });
 
-test("지난 마감을 앱을 열 때 확정하고, 두 번째 실패면 가출시킨다", async () => {
+test("지난 마감을 앱을 열 때 확정하고, 두 번째 실패에도 잠적 유예 중 전화를 받을 수 있다", async () => {
   mockData = {
     ...mockData,
     judgedFrom: 1,
@@ -161,7 +164,7 @@ test("지난 마감을 앱을 열 때 확정하고, 두 번째 실패면 가출�
     jest.advanceTimersByTime(1000);
   });
   expect(mockData.outcomes.map((o) => o.taskId)).toEqual(["old1", "old2"]);
-  expect(mockData.characterStates[0].runawayAt).toBeTruthy();
-  // 가출했으므로 future 할 일의 자동 전화도 울리지 않는다.
-  expect(mockPush).not.toHaveBeenCalled();
+  expect(mockData.characterStates[0].missingSince).toBeTruthy();
+  expect(mockData.characterStates[0].runawayAt).toBeUndefined();
+  expect(mockPush).toHaveBeenCalledWith("/call/future");
 });

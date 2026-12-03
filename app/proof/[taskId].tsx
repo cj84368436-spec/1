@@ -1,6 +1,7 @@
-import { useRef, useState } from "react";
-import { Alert, Image } from "react-native";
+import { useEffect, useRef, useState } from "react";
+import { Alert, Animated, Image, Text, View } from "react-native";
 import { router } from "expo-router";
+import * as Haptics from "expo-haptics";
 import { CameraView, useCameraPermissions } from "expo-camera";
 import { File, Paths } from "expo-file-system";
 import { useIsFocused } from "@react-navigation/native";
@@ -22,6 +23,36 @@ import { Proof } from "../../src/domain/types";
 import { complete } from "../../src/domain/rules";
 import { useData, update, snapshot } from "../../src/services/store";
 import { cancel } from "../../src/services/notifications";
+import { syncCallSchedule } from "../../src/services/callSchedule";
+import { hasPro } from "../../src/domain/entitlements";
+import { characterInfo, type CharacterInfo } from "../../src/content/characters";
+import { line } from "../../src/content/select";
+import { CharacterAvatar } from "../../src/features/CharacterAvatar";
+
+function Celebration({ info, at }: { info: CharacterInfo; at: number }) {
+  const jump = useRef(new Animated.Value(0)).current;
+  useEffect(() => {
+    const animation = Animated.sequence([
+      Animated.timing(jump, { toValue: -28, duration: 180, useNativeDriver: true }),
+      Animated.spring(jump, { toValue: 0, friction: 4, useNativeDriver: true }),
+    ]);
+    animation.start();
+    return () => animation.stop();
+  }, [jump]);
+
+  return (
+    <View style={{ gap: 16, alignItems: "center", paddingTop: 32, paddingBottom: 12 }}>
+      <Animated.View style={{ transform: [{ translateY: jump }] }}>
+        <CharacterAvatar info={info} stage="calm" size={132} />
+      </Animated.View>
+      <Label>{info.name}</Label>
+      <Text accessibilityRole="header" style={{ color: "#20312F", fontSize: 30, lineHeight: 42, fontWeight: "800", textAlign: "center" }}>
+        {line(info.id, "praise", at, info.tone)}
+      </Text>
+    </View>
+  );
+}
+
 export default function ProofScreen() {
   const task = useTask(),
     data = useData(),
@@ -30,19 +61,37 @@ export default function ProofScreen() {
   const [permission, request] = useCameraPermissions(),
     [camera, setCamera] = useState(false),
     [ready, setReady] = useState(false),
-    [busy, setBusy] = useState(false);
+    [busy, setBusy] = useState(false),
+    [reward, setReward] = useState<{ at: number; offer: boolean } | null>(null),
+    [showOffer, setShowOffer] = useState(false);
   const lens = useRef<CameraView>(null),
     lock = useRef(false);
+  useEffect(() => {
+    if (!reward?.offer || !focused) return;
+    const timeout = setTimeout(() => setShowOffer(true), 1300);
+    return () => clearTimeout(timeout);
+  }, [reward, focused]);
+
   if (!task) return <Missing />;
   const id = task.id;
   const session = data.sessions.find(
     (s) => s.taskId === id && s.status !== "cancelled" && s.end <= now,
   );
   async function finish(proof: Proof) {
-    await update((d) => complete(d, id, proof, Date.now()));
+    const at = Date.now();
+    let offer = false;
+    await update((d) => {
+      const next = complete(d, id, proof, at);
+      if (next === d) throw Error("인증 조건 미충족");
+      if (d.firstRewardSeen) return next;
+      offer = !d.tasks.some((item) => item.completion) && !hasPro(d.entitlements, at);
+      return { ...next, firstRewardSeen: true };
+    });
+    void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success).catch(() => {});
+    setReward({ at, offer });
+    void syncCallSchedule().catch(() => {});
     const saved = snapshot().tasks.find((t) => t.id === id);
-    if (!saved?.completion) throw Error("인증 조건 미충족");
-    void cancel(saved.notification).catch(() => {});
+    void cancel(saved?.notification).catch(() => {});
     // 사진·양심 체크로 먼저 끝냈으면 아직 안 울린 집중 종료 알림은 지운다.
     for (const s of snapshot().sessions)
       if (s.taskId === id && s.notification && s.end > Date.now())
@@ -53,7 +102,6 @@ export default function ProofScreen() {
         loan.ticks.forEach((tick) =>
           void cancel(tick.notification).catch(() => {}),
         );
-    router.replace({ pathname: "/report", params: { taskId: id } });
   }
   async function submit(proof?: Proof) {
     if (lock.current) return;
@@ -95,6 +143,28 @@ export default function ProofScreen() {
         "기기 설정에서 허용하거나 다른 인증 방식을 선택해 주세요.",
       );
   }
+  const openReport = () =>
+    router.replace({ pathname: "/report", params: { taskId: id } });
+  if (reward) {
+    const info = characterInfo(data, task.character);
+    const eligible = reward.offer && !hasPro(data.entitlements, now);
+    return (
+      <Page tone="#E1EFE1">
+        <Label>{task.title} · 완료</Label>
+        <Celebration info={info} at={reward.at} />
+        {showOffer && eligible ? (
+          <Card>
+            <Label>제발좀해 Pro</Label>
+            <Text style={{ fontSize: 22, lineHeight: 31, fontWeight: "800", color: "#20312F" }}>
+              방금 그 목소리 내일도 듣기 · 실제 내 지인 사진/이름/말투 넣기
+            </Text>
+            <Button title="스토어 보기" onPress={() => router.replace("/store")} />
+            <Button secondary title="나중에" onPress={openReport} />
+          </Card>
+        ) : !eligible && <Button title="성적표에서 보기" onPress={openReport} />}
+      </Page>
+    );
+  }
   return (
     <Page>
       <Label>{task.title}</Label>
@@ -105,7 +175,7 @@ export default function ProofScreen() {
             {task.completion.at > task.due ? "지각 완료" : "완료"}　·　
             {new Date(task.completion.at).toLocaleString("ko-KR")}
           </Label>
-          {task.completion.proof.kind === "photo" && (
+          {task.completion.proof.kind === "photo" && task.completion.proof.uri && (
             <Image
               source={{ uri: task.completion.proof.uri }}
               accessibilityLabel="내가 찍은 인증 사진"

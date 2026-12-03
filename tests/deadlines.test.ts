@@ -45,13 +45,19 @@ test("지난 마감을 여러 개 열어 두어도 시간순으로 한 번씩만
   expect(settleDeadlines(once, NOW)).toBe(once);
 });
 
-test("두 번째 연속 실패에서 캐릭터가 가출하고, 기록은 한 번만 남는다", () => {
+test("두 번째 실패 후 24시간 유예를 거쳐 가출하고, 기록은 한 번만 남는다", () => {
   const d = data({ tasks: [task({ id: "a", due: NOW - 5000 }), task({ id: "b", due: NOW - 1000 })] });
   const next = settleDeadlines(d, NOW);
   const state = next.characterStates[0];
   expect(state.failures).toBe(2);
-  expect(state.runawayAt).toBe(NOW);
-  expect(next.events.filter((e) => e.kind === "runaway")).toHaveLength(1);
+  expect(state.missingSince).toBe(NOW);
+  expect(state.runawayAt).toBeUndefined();
+  expect(next.events).toHaveLength(0);
+  expect(settleDeadlines(next, NOW + 86400000 - 1)).toBe(next);
+  const expired = settleDeadlines(next, NOW + 86400000);
+  expect(expired.characterStates[0].runawayAt).toBe(NOW + 86400000);
+  expect(settleDeadlines(expired, NOW + 86400001)).toBe(expired);
+  expect(expired.events.filter((e) => e.kind === "runaway")).toHaveLength(1);
   // 다시 확정해도 가출 기록이 늘지 않는다.
   expect(settleDeadlines(next, NOW + 1000)).toBe(next);
 });
@@ -67,7 +73,7 @@ test("캐릭터마다 연속 실패를 따로 센다", () => {
   const next = settleDeadlines(d, NOW);
   const professor = next.characterStates.find((s) => s.characterId === "professor");
   const mom = next.characterStates.find((s) => s.characterId === "mom");
-  expect(professor?.runawayAt).toBe(NOW);
+  expect(professor?.missingSince).toBe(NOW);
   expect(mom?.failures).toBe(1);
   expect(mom?.runawayAt).toBeUndefined();
 });

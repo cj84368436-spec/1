@@ -14,6 +14,7 @@ export const NOW = +new Date(2026, 11, 2, 13, 0, 0);
 export function task(overrides: Partial<Task> & { id: string }): Task {
   return {
     title: "서론 쓰기",
+    repeat: "none",
     category: "논문·공부",
     character: "professor",
     createdAt: NOW - 3600000,

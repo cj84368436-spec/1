@@ -1,5 +1,6 @@
 import React from "react";
 import { fireEvent, render, screen } from "@testing-library/react-native";
+import { router } from "expo-router";
 import Excuse from "../app/excuse/[taskId]";
 import type { Data } from "../src/domain/types";
 import { emptyData } from "../src/domain/types";
@@ -31,6 +32,7 @@ beforeEach(() => {
       {
         id: "a",
         title: "서론 쓰기",
+        repeat: "none",
         category: "논문·공부",
         character: "professor",
         createdAt: Date.now() - 1000,
@@ -49,7 +51,10 @@ test("프리셋을 고르면 그 유형의 반박 대사가 나오고 대출로 
     screen.queryByText(text),
   );
   expect(shown).toBe(true);
-  expect(screen.getByText("지금 하기")).toBeTruthy();
+  fireEvent.press(screen.getByText("지금 하기"));
+  expect(router.replace).toHaveBeenCalledWith({
+    pathname: "/focus/[taskId]", params: { taskId: "a", start: "1" },
+  });
   expect(screen.getByText("15분만 딴짓 빌리기")).toBeTruthy();
   expect(mockData.events[0]).toMatchObject({
     kind: "excuse",

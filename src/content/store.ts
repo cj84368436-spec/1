@@ -96,6 +96,5 @@ export const storeCopy = {
   restore: "구매 복원",
   manage: "구독 관리",
   unavailable:
-    "스토어 연결이 아직 설정되지 않았어요. 출시 빌드에서 구매할 수 있어요.",
-  devFallback: "개발 모드라 결제 없이 화면만 확인하고 있어요.",
+    "지금은 스토어에 연결할 수 없어요. 잠시 후 다시 시도해 주세요.",
 };

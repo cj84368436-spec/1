@@ -10,7 +10,7 @@ import {
   useClock,
 } from "../src/features/ui";
 import { useData } from "../src/services/store";
-import { weekReport } from "../src/domain/rules";
+import { buildWidget, widgetLines } from "../src/services/widget";
 import { rateLabel, weeklyMetrics } from "../src/domain/report";
 import { characterInfo } from "../src/content/characters";
 import { line } from "../src/content/select";
@@ -29,7 +29,7 @@ export default function Report() {
     now = useClock(),
     { taskId } = useLocalSearchParams<{ taskId?: string }>();
   const t = data.tasks.find((t) => t.id === taskId),
-    base = weekReport(data.tasks, now),
+    widget = widgetLines(buildWidget(data, now)),
     metrics = weeklyMetrics(data, now),
     info = t ? characterInfo(data, t.character) : undefined;
   const proof = t?.completion?.proof,
@@ -50,7 +50,7 @@ export default function Report() {
           <Text style={{ fontSize: 22, fontWeight: "700" }}>
             {line(info.tone, "praise", t.completion.at, info.tone)}
           </Text>
-          {proof?.kind === "photo" && (
+          {proof?.kind === "photo" && proof.uri && (
             <Image
               source={{ uri: proof.uri }}
               accessibilityLabel="내가 찍은 인증 사진"
@@ -105,6 +105,13 @@ export default function Report() {
           </Text>
         </Card>
       )}
+
+      <Card tone="#E8E4F5">
+        <Label>수치심 위젯 미리보기</Label>
+        <Text style={{ fontSize: 18, fontWeight: "800" }}>{widget.small}</Text>
+        {widget.medium !== widget.small && <Label>{widget.medium}</Label>}
+        <Label>{widget.line}</Label>
+      </Card>
 
       <View style={row}>
         <Button

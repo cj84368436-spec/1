@@ -46,6 +46,7 @@ beforeEach(() => {
       {
         id: "a",
         title: "아주 민감한 논문 제목",
+        repeat: "none",
         category: "논문·공부",
         character: "professor",
         createdAt: Date.now() - 2000,

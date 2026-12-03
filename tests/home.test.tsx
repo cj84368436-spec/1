@@ -21,6 +21,7 @@ jest.mock("expo-file-system", () => ({
 jest.mock("../src/services/notifications", () => ({
   cancel: jest.fn(async () => {}),
 }));
+jest.mock("../src/services/callSchedule", () => ({syncCallSchedule: jest.fn(async()=>{})}));
 jest.mock("../src/services/widget", () => ({
   buildWidget: () => ({
     generatedAt: 0,
@@ -53,6 +54,7 @@ const base = (): Data => ({
     {
       id: "a",
       title: "서론 쓰기",
+      repeat: "none",
       category: "논문·공부",
       character: "professor",
       createdAt: now - 1,
@@ -61,6 +63,7 @@ const base = (): Data => ({
     {
       id: "b",
       title: "오타 난 일",
+      repeat: "none",
       category: "회사",
       character: "boss",
       createdAt: now - 1,
@@ -93,6 +96,7 @@ afterEach(() => jest.restoreAllMocks());
 
 test("오타 난 할 일은 확인창을 거쳐 지워진다", async () => {
   render(<Home />);
+  fireEvent.press(screen.getByLabelText("서론 쓰기 더보기"));
   fireEvent.press(screen.getByText("이 할 일 지우기"));
   expect(Alert.alert).toHaveBeenCalledWith(
     "할 일을 지울까요?",
@@ -116,11 +120,13 @@ test("완료한 일은 접혀 있다가 펼치면 보이고, 완료를 되돌릴
   expect(mockData.tasks.find((t) => t.id === "b")?.completion).toBeUndefined();
 });
 
-test("미루기·대출 진입 버튼과 위젯 미리보기가 보인다", () => {
+test("더보기에서 변명과 대출을 열고 위젯은 성적표에서 확인한다", () => {
   render(<Home />);
+  expect(screen.queryByText("변명 변기통")).toBeNull();
+  fireEvent.press(screen.getByLabelText("서론 쓰기 더보기"));
   expect(screen.getByText("변명 변기통")).toBeTruthy();
   expect(screen.getByText("15분만 딴짓 빌리기")).toBeTruthy();
-  expect(screen.getByText("오늘 마감 1건")).toBeTruthy();
+  expect(screen.queryByText("오늘 마감 1건")).toBeNull();
 });
 
 test("홈 위쪽 무대에 가장 급한 할 일의 캐릭터가 잔소리를 띄운다", () => {

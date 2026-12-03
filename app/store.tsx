@@ -36,25 +36,34 @@ export default function Store() {
     [mode, setMode] = useState<StoreMode>("unavailable"),
     [products, setProducts] = useState<CatalogProduct[]>([]),
     [loading, setLoading] = useState(true),
+    [attempt, setAttempt] = useState(0),
     [busy, setBusy] = useState(false);
 
   useEffect(() => {
     let live = true;
+    setLoading(true);
     loadCatalog()
       .then((result) => {
         if (!live) return;
         setMode(result.mode);
         setProducts(result.products);
       })
-      .catch(() => {})
+      .catch(() => {
+        if (live) {
+          setMode("unavailable");
+          setProducts([]);
+        }
+      })
       .finally(() => live && setLoading(false));
     return () => {
       live = false;
     };
-  }, []);
+  }, [attempt]);
 
   const price = (id: string) =>
     products.find((p) => p.id === id)?.priceLabel ?? "스토어 가격";
+  const available = (id: string) =>
+    !busy && !loading && mode === "ready" && products.some((p) => p.id === id);
   const pro = hasPro(data.entitlements, now);
 
   async function buy(id: string) {
@@ -145,10 +154,11 @@ export default function Store() {
             ? " · 커스텀 " + data.customCharacters.length + "명"
             : ""}
         </Label>
-        {mode !== "ready" && (
-          <Label>
-            {loading ? "스토어 확인 중…" : storeCopy.unavailable} {storeCopy.devFallback}
-          </Label>
+        {loading ? <Label>스토어 확인 중…</Label> : mode !== "ready" && (
+          <>
+            <Label>{storeCopy.unavailable}</Label>
+            <Button secondary title="다시 시도" onPress={() => setAttempt((n) => n + 1)} />
+          </>
         )}
       </Card>
 
@@ -160,13 +170,13 @@ export default function Store() {
         <View style={row}>
           <Button
             title={`월간 ${price(proCopy.monthlyProductId)}`}
-            disabled={busy || mode !== "ready"}
+            disabled={!available(proCopy.monthlyProductId)}
             onPress={() => void buy(proCopy.monthlyProductId)}
           />
           <Button
             secondary
             title={`연간 ${price(proCopy.yearlyProductId)}`}
-            disabled={busy || mode !== "ready"}
+            disabled={!available(proCopy.yearlyProductId)}
             onPress={() => void buy(proCopy.yearlyProductId)}
           />
         </View>
@@ -198,7 +208,7 @@ export default function Store() {
               <Button
                 secondary
                 title={owned ? "보유" : "구매"}
-                disabled={busy || owned || mode !== "ready"}
+                disabled={owned || !available(pack.productId)}
                 onPress={() => void buy(pack.productId)}
               />
             </View>

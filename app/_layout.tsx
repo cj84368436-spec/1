@@ -40,6 +40,7 @@ function Routes({ notice: initial }: { notice?: { message: string } }) {
           screenOptions={({ route }) => ({
             headerShown: false,
             presentation:
+              route.name === "call/index" ||
               route.name === "call/[taskId]" ||
               route.name === "excuse/[taskId]" ||
               route.name === "loan/[taskId]"

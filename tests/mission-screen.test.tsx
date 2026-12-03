@@ -51,6 +51,7 @@ beforeEach(() => {
       {
         id: "a",
         title: "서론 쓰기",
+        repeat: "none",
         category: "논문·공부",
         character: "professor",
         createdAt: Date.now() - 2000,

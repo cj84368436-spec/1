@@ -13,6 +13,8 @@ jest.mock("expo-router", () => ({
   useLocalSearchParams: () => ({ taskId: "a" }),
 }));
 jest.mock("../src/services/notifications", () => ({
+  pendingNotifications: async () => [{identifier:"old-deadline",content:{data:{kind:"deadline",taskId:"a"}}}],
+  nativePermissionGranted: async () => true,
   remind: jest.fn(async () => "deadline-n"),
   loanInterest: jest.fn(async () => "tick-n"),
   cancel: jest.fn(async () => {}),
@@ -38,10 +40,12 @@ beforeEach(() => {
   mockData = {
     ...emptyData(),
     onboarded: true,
+    settings:{...emptyData().settings,quietStart:0,quietEnd:0},
     tasks: [
       {
         id: "a",
         title: "서론 쓰기",
+        repeat: "none",
         category: "논문·공부",
         character: "professor",
         createdAt: Date.now() - 1000,

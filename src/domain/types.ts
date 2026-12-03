@@ -1,4 +1,4 @@
-export const categories = ["논문·공부", "회사", "운동", "집안일"] as const;
+export const categories = ["논문·공부", "회사", "운동", "집안일", "기타"] as const;
 export type Category = (typeof categories)[number];
 
 export const presetCharacters = [
@@ -26,11 +26,31 @@ export type Stage = (typeof stages)[number];
 
 export const proofKinds = ["photo", "focus", "hold"] as const;
 export type Proof =
-  | { kind: "photo"; uri: string }
+  | { kind: "photo"; uri?: string }
   | { kind: "focus"; sessionId: string }
   | { kind: "hold" };
 
+export const repeats = ["none", "daily", "weekly"] as const;
+export type Repeat = (typeof repeats)[number];
+
+export interface NotificationSettings {
+  enabled: boolean;
+  prompted: boolean;
+  quietStart: number;
+  quietEnd: number;
+  dailyLimit: 3 | 5 | null;
+}
+
+export const defaultSettings: NotificationSettings = {
+  enabled: true, prompted: false, quietStart: 23 * 60, quietEnd: 7 * 60, dailyLimit: 3,
+};
+
 export interface Task {
+  repeat: Repeat;
+  seriesId?: string;
+  previousOccurrenceId?: string;
+  callsMuted?: boolean;
+  snoozeAt?: number;
   id: string;
   title: string;
   category: Category;
@@ -149,6 +169,7 @@ export interface CharacterState {
   characterId: CharacterId;
   /** 연속으로 마감을 놓친 횟수(기한 내 완료 시 0). */
   failures: number;
+  missingSince?: number;
   runawayAt?: number;
   returnedAt?: number;
   /** 마지막으로 집계한 마감 시각 — 늦게 확정된 과거 마감이 순서를 거스르지 않게. */
@@ -222,6 +243,9 @@ export interface DataV1 {
 /** Phase 2 저장 형식(`jebal:v2`). */
 export interface AppDataV2 {
   version: 2;
+  callHistory: { key: string; at: number }[];
+  settings: NotificationSettings;
+  firstRewardSeen?: boolean;
   onboarded: boolean;
   tasks: Task[];
   sessions: Session[];
@@ -252,6 +276,8 @@ export const noEntitlements: EntitlementCache = {
 export function emptyData(judgedFrom = 0): AppDataV2 {
   return {
     version: 2,
+    callHistory: [],
+    settings: { ...defaultSettings },
     onboarded: false,
     tasks: [],
     sessions: [],

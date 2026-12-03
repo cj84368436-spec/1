@@ -1,3 +1,5 @@
+import { gracePeriod } from "./deadlines";
+import { nextOccurrence } from "./routines";
 import { Data, Proof, Stage, Task } from "./types";
 
 export function stage(due: number, now: number): Stage {
@@ -14,6 +16,7 @@ export function dayLabel(due: number, now: number) {
 }
 export function shouldCall(t: Task, now: number) {
   // 도파민 사채로 빌린 동안에는 그 할 일의 자동 전화를 미룬다.
+  if (t.snoozeAt && t.snoozeAt > now) return false;
   if (t.deferredUntil && t.deferredUntil > now) return false;
   return !t.completion && !t.called && t.due >= now && t.due - now <= 600000;
 }
@@ -36,13 +39,20 @@ export function complete(
     )
   )
     return data;
+  const tasks = data.tasks.map(t => t.id === id
+    ? { ...t, deferredUntil: undefined, snoozeAt: undefined, completion: { at: now, proof } }
+    : t);
+  if (!tasks.some(t => t.previousOccurrenceId === id)) {
+    const next = nextOccurrence(task, now);
+    if (next) tasks.push(next);
+  }
   return {
-    ...data,
-    tasks: data.tasks.map((t) => {
-      if (t.id !== id) return t;
-      const { deferredUntil: _deferred, ...rest } = t;
-      return { ...rest, completion: { at: now, proof } };
-    }),
+    ...data, tasks,
+    characterStates: data.characterStates.map(s =>
+      s.characterId === task.character && s.missingSince !== undefined &&
+      now < s.missingSince + gracePeriod && now <= task.due
+        ? { ...s, missingSince: undefined, failures: 0 }
+        : s),
     sessions: data.sessions.map((s) =>
       s.taskId === id && s.status === "running"
         ? { ...s, status: s.end <= now ? "finished" : "cancelled" }

@@ -1,6 +1,6 @@
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Text, View } from "react-native";
-import { router } from "expo-router";
+import { router, useLocalSearchParams } from "expo-router";
 import { randomUUID } from "expo-crypto";
 import {
   Button,
@@ -15,78 +15,69 @@ import {
   useClock,
   useTask,
 } from "../../src/features/ui";
-import { useData, update, snapshot } from "../../src/services/store";
+import { useData, update } from "../../src/services/store";
 import { characterInfo } from "../../src/content/characters";
 import { CharacterAvatar } from "../../src/features/CharacterAvatar";
-import { focusDone, cancel } from "../../src/services/notifications";
+import { syncCallSchedule } from "../../src/services/callSchedule";
 import { useScreenAwake } from "../../src/services/awake";
+async function startFocus(taskId: string, minutes: 15 | 25 | 50) {
+  const start = Date.now();
+  const end = start + minutes * 60000;
+  const sessionId = randomUUID();
+  try {
+    await update((d) => {
+      const task = d.tasks.find((t) => t.id === taskId);
+      if (!task || task.completion || d.sessions.some((s) =>
+        (s.taskId === taskId && s.status !== "cancelled") ||
+        (s.status === "running" && s.end > start)
+      )) return d;
+      return {
+        ...d,
+        sessions: [
+          ...d.sessions.map((s) =>
+            s.status === "running" ? { ...s, status: "finished" as const } : s,
+          ),
+          { id: sessionId, taskId, minutes, start, end, status: "running", exits: 0, warn: false },
+        ],
+      };
+    });
+  } catch {
+    failure();
+    return;
+  }
+  await syncCallSchedule();
+}
+
 export default function Focus() {
   const task = useTask(),
     data = useData(),
     now = useClock(),
     [minutes, set] = useState<15 | 25 | 50>(25);
   useScreenAwake("jebal-focus");
-  if (!task) return <Missing />;
+  const { start } = useLocalSearchParams<{ start?: string }>();
+  const attempted = useRef<string | null>(null);
   const running = data.sessions.find(
     (s) => s.status === "running" && s.end > now,
   );
   const session = data.sessions
     .slice()
     .reverse()
-    .find((s) => s.taskId === task.id && s.status !== "cancelled");
+    .find((s) => s.taskId === task?.id && s.status !== "cancelled");
+  useEffect(() => {
+    if (start !== "1" || !task || task.completion || attempted.current === task.id) return;
+    attempted.current = task.id;
+    if (running && running.taskId !== task.id) {
+      router.replace("/focus/" + running.taskId);
+    } else if (!session) {
+      void startFocus(task.id, 25).catch(failure);
+    }
+  }, [start, task, running, session]);
+  if (!task) return <Missing />;
   const finished = session && session.end <= now;
   const seconds = session
     ? Math.max(0, Math.ceil((session.end - now) / 1000))
     : minutes * 60;
   const info = characterInfo(data, task.character);
-  async function start() {
-    if (!task) return;
-    const taskId = task.id,
-      start = Date.now(),
-      sessionId = randomUUID(),
-      end = start + minutes * 60000;
-    try {
-      await update((d) => {
-        // 이미 다른 타이머가 돌고 있거나 이미 인증한 일이면 아무것도 바꾸지 않는다.
-        if (
-          d.sessions.some((s) => s.status === "running" && s.end > start) ||
-          d.tasks.find((t) => t.id === taskId)?.completion
-        )
-          return d;
-        return {
-          ...d,
-          sessions: [
-            ...d.sessions.map((s) =>
-              s.status === "running" ? { ...s, status: "finished" as const } : s,
-            ),
-            {
-              id: sessionId,
-              taskId,
-              minutes,
-              start,
-              end,
-              status: "running" as const,
-              exits: 0,
-              warn: false,
-            },
-          ],
-        };
-      });
-    } catch {
-      failure();
-      return;
-    }
-    if (!snapshot().sessions.some((s) => s.id === sessionId)) return;
-    // 앱을 나가 있어도 끝나는 시각에 알림이 오도록 예약한다.
-    const notification = await focusDone(data, task, end).catch(() => undefined);
-    if (notification)
-      await update((d) => ({
-        ...d,
-        sessions: d.sessions.map((s) =>
-          s.id === sessionId ? { ...s, notification } : s,
-        ),
-      })).catch(() => {});
-  }
   async function stop() {
     if (!session) return;
     try {
@@ -96,7 +87,7 @@ export default function Focus() {
           s.id === session.id ? { ...s, status: "cancelled" as const } : s,
         ),
       }));
-      void cancel(session.notification).catch(() => {});
+      await syncCallSchedule();
     } catch {
       failure();
     }
@@ -163,7 +154,7 @@ export default function Focus() {
               />
             ))}
           </View>
-          <Button title="집중 시작" onPress={() => void start()} />
+          <Button title="집중 시작" onPress={() => void startFocus(task.id, minutes).catch(failure)} />
         </>
       )}
       <Button secondary title="돌아가기" onPress={goBack} />

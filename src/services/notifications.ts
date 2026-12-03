@@ -1,6 +1,7 @@
 import * as N from "expo-notifications";
 import { Platform } from "react-native";
 import { AppDataV2, DopamineLoan, LoanTick, Task } from "../domain/types";
+import { quietAt } from "../domain/callPolicy";
 import { characterInfo } from "../content/characters";
 import { excuseReplies, interestLines } from "../content/excuses";
 
@@ -11,7 +12,7 @@ N.setNotificationHandler({
   handleNotification: async (n) => {
     // 마감 전화는 앱이 켜져 있으면 인앱 수신 화면이 대신 울린다.
     const kind = n.request.content.data?.kind;
-    const show = kind !== "deadline";
+    const show = kind !== "deadline" && kind !== "loan";
     return {
       shouldShowBanner: show,
       shouldShowList: show,
@@ -55,15 +56,21 @@ export async function permission() {
   );
 }
 
+export async function nativePermissionGranted() {
+  return (await N.getPermissionsAsync()).granted;
+}
+
+export const pendingNotifications = () => N.getAllScheduledNotificationsAsync();
+
 /** 마감 전화 예약. 도파민 사채로 빌린 동안은 유예가 끝난 뒤로 미룬다. */
-export function remind(data: Pick<AppDataV2, "customCharacters">, task: Task) {
-  const target = Math.max(task.due - 600000, task.deferredUntil ?? 0);
-  if (target <= Date.now()) return Promise.resolve(undefined);
+export function remind(data: AppDataV2, task: Task, occurrence?: string) {
+  const target = Math.max(task.snoozeAt ?? task.due - 600000, task.deferredUntil ?? 0);
+  if (!data.settings.enabled || task.callsMuted || target <= Date.now()) return Promise.resolve(undefined);
   return N.scheduleNotificationAsync({
     content: {
       title: characterInfo(data, task.character).name + "의 전화",
-      body: task.title + " · 마감 10분 전",
-      data: { kind: "deadline", taskId: task.id },
+      body: task.title + (task.snoozeAt ? " · 5분 뒤 다시 전화" : " · 마감 10분 전"),
+      data: { kind: "deadline", taskId: task.id, occurrence },
       sound: "default",
       categoryIdentifier: deadlineCategoryId,
     },
@@ -77,15 +84,17 @@ export function remind(data: Pick<AppDataV2, "customCharacters">, task: Task) {
 
 /** 집중 타이머가 끝나는 시각에 울리는 알림 — 앱을 나가 있어도 끝난 걸 알 수 있다. */
 export function focusDone(
-  data: Pick<AppDataV2, "customCharacters">,
+  data: AppDataV2,
   task: Task,
   end: number,
+  sessionId?: string,
 ) {
+  if (!data.settings.enabled) return Promise.resolve(undefined);
   return N.scheduleNotificationAsync({
     content: {
       title: characterInfo(data, task.character).name + " · 집중 끝",
       body: task.title + " · 시간은 채웠어요. 이제 인증만 남았어요.",
-      data: { kind: "focusDone", taskId: task.id },
+      data: { kind: "focusDone", taskId: task.id, sessionId },
       sound: "default",
     },
     trigger: {
@@ -97,10 +106,11 @@ export function focusDone(
 }
 
 export function warn(
-  data: Pick<AppDataV2, "customCharacters">,
+  data: AppDataV2,
   task: Task,
   message: string,
 ) {
+  if (!data.settings.enabled || task.callsMuted || quietAt(data.settings, Date.now())) return Promise.resolve(undefined);
   return N.scheduleNotificationAsync({
     content: {
       title: characterInfo(data, task.character).name,
@@ -114,11 +124,13 @@ export function warn(
 
 /** 도파민 사채 이자 재촉 — 복귀 직후 1회, 5분 뒤 1회. 회당 2줄. */
 export function loanInterest(
-  data: Pick<AppDataV2, "customCharacters">,
+  data: AppDataV2,
   task: Task,
   loan: DopamineLoan,
   tick: LoanTick,
+  occurrence?: string,
 ) {
+  if (!data.settings.enabled || task.callsMuted) return Promise.resolve(undefined);
   const info = characterInfo(data, loan.characterId);
   const reply = excuseReplies[info.tone].tired;
   const interest = interestLines[info.tone];
@@ -132,6 +144,7 @@ export function loanInterest(
       sound: "default",
       data: {
         kind: "loan",
+        occurrence,
         taskId: task.id,
         loanId: loan.id,
         tickId: tick.id,

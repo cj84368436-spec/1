@@ -1,32 +1,58 @@
+import { useState } from "react";
 import { router } from "expo-router";
-import { Button, Card, Label, Page, Title, failure } from "../src/features/ui";
-import { update } from "../src/services/store";
+import { Pressable, StyleSheet, Text, View } from "react-native";
+import { characterInfo } from "../src/content/characters";
+import { CharacterAvatar } from "../src/features/CharacterAvatar";
+import { Button, Label, Page, Title, accent, ink } from "../src/features/ui";
+import { useData } from "../src/services/store";
+
+const choices = ["mom", "professor", "boss"] as const;
+
 export default function Onboarding() {
+  const data = useData();
+  const [character, setCharacter] = useState<(typeof choices)[number]>("mom");
+
   return (
     <Page>
       <Label>제발좀해</Label>
-      <Title>누가 좀 지켜보면{"\n"}시작할 수 있을 때.</Title>
-      <Card>
-        <Label>
-          할 일을 맡기면 마감 10분 전, 담당 캐릭터에게 전화가 와요. 집중하고
-          싶은 순간에는 타이머를 켜세요.
-        </Label>
-        <Label>
-          사진 한 장, 집중 완주, 또는 3초의 양심 체크로 오늘의 성적을 남겨요.
-        </Label>
-        <Label>
-          거절하면 변명을 받아치고, 15분만 빌리면 이자로 돌아와요. 두 번 놓치면
-          캐릭터가 짐을 싸요.
-        </Label>
-      </Card>
+      <Title>마감 전에 누가 전화해 줄까요?</Title>
+      <Label>캐릭터를 고르고 마감 10분 전 전화를 미리 받아 보세요.</Label>
+      {choices.map((id) => {
+        const info = characterInfo(data, id);
+        const selected = id === character;
+        return (
+          <Pressable
+            key={id}
+            accessibilityRole="radio"
+            accessibilityState={{ checked: selected }}
+            accessibilityLabel={info.name}
+            onPress={() => setCharacter(id)}
+            style={[styles.choice, selected && styles.selected]}
+          >
+            <CharacterAvatar info={info} stage="calm" size={44} />
+            <View style={{ flex: 1 }}>
+              <Text style={styles.name}>{info.name}</Text>
+              {id === "boss" && <Text style={styles.caption}>체험 가능 · 실제 배정은 팩 또는 Pro</Text>}
+            </View>
+            <Text style={styles.mark}>{selected ? "●" : "○"}</Text>
+          </Pressable>
+        );
+      })}
       <Button
-        title="첫 할 일 등록"
-        onPress={() =>
-          update((d) => ({ ...d, onboarded: true }))
-            .then(() => router.replace("/tasks/new"))
-            .catch(failure)
-        }
+        title="지금 전화 받아보기"
+        onPress={() => router.push({ pathname: "/call", params: { character } })}
       />
     </Page>
   );
 }
+
+const styles = StyleSheet.create({
+  choice: {
+    minHeight: 70, padding: 14, borderRadius: 14, backgroundColor: "white",
+    flexDirection: "row", alignItems: "center", gap: 12, borderWidth: 2, borderColor: "transparent",
+  },
+  selected: { borderColor: accent },
+  name: { color: ink, fontSize: 19, fontWeight: "700" },
+  caption: { color: ink, fontSize: 14, marginTop: 2 },
+  mark: { color: accent, fontSize: 22 },
+});

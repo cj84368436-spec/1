@@ -124,7 +124,7 @@ export default function Excuse() {
           <Label>분류: {excuseLabel(reply.type)}</Label>
           <Button
             title="지금 하기"
-            onPress={() => router.replace("/call/" + task.id)}
+            onPress={() => router.replace({ pathname: "/focus/[taskId]", params: { taskId: task.id, start: "1" } })}
           />
           <Button
             secondary

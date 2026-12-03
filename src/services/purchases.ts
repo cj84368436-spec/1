@@ -52,12 +52,12 @@ export function apiKey() {
 /** 앱 시작 시 1회. 실패해도 예외를 던지지 않는다. */
 export async function configureStore(): Promise<StoreMode> {
   if (configured) return mode;
-  configured = true;
   if (!apiKey()) return (mode = "unavailable");
   const purchases = sdk();
   if (!purchases) return (mode = "unavailable");
   try {
     purchases.configure({ apiKey: apiKey() });
+    configured = true;
     mode = "ready";
   } catch {
     mode = "unavailable";
@@ -106,18 +106,20 @@ export async function loadCatalog(): Promise<{
     if (!purchases) return { mode: "unavailable", products: fallbackCatalog() };
     const offerings = await purchases.getOfferings();
     const packages = packagesOf(offerings);
-    const products = fallbackCatalog().map((fallback) => {
+    const products = fallbackCatalog().flatMap((fallback) => {
       const found = packages.find(
         (p) => p.product?.identifier === fallback.id,
       );
-      if (!found) return fallback;
+      if (!found?.product?.priceString) return [];
       return {
         ...fallback,
         title: found.product?.title || fallback.title,
         priceLabel: found.product?.priceString || fallback.priceLabel,
       };
     });
-    return { mode: "ready", products };
+    return products.length
+      ? { mode: "ready", products }
+      : { mode: "unavailable", products: fallbackCatalog() };
   } catch {
     return { mode: "unavailable", products: fallbackCatalog() };
   }

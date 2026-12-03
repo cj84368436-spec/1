@@ -26,6 +26,7 @@ const N = require("expo-notifications") as {
 const now = Date.now();
 const data: AppDataV2 = emptyData();
 const task: Task = {
+  repeat: "none",
   id: "a",
   title: "서론 쓰기",
   category: "논문·공부",

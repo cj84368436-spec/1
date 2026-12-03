@@ -44,6 +44,7 @@ function fresh() {
 const task: Task = {
   id: "t1",
   title: "서론 쓰기",
+  repeat:"none",
   category: "논문·공부",
   character: "professor",
   createdAt: 1,
@@ -243,4 +244,40 @@ test("동시에 두 번 저장해도 둘 다 순서대로 남는다", async () =
   ]);
   expect(store.snapshot().tasks.map((t) => t.id)).toEqual(["t1", "t2"]);
   expect(store.snapshot().onboarded).toBe(true);
+});
+
+test("이전 v2 할 일의 반복과 전화 설정에 기본값을 적용한다", async () => {
+  const { storage, store } = fresh();
+  await storage.setItem(KEY, JSON.stringify({
+    version: 2, tasks: [{ ...task, repeat: undefined }], sessions: [],
+  }));
+  await store.hydrate();
+  expect(store.snapshot().tasks[0].repeat).toBe("none");
+  expect(store.snapshot().settings).toEqual({
+    enabled: true, prompted: true, quietStart: 1380, quietEnd: 420, dailyLimit: 3,
+  });
+});
+
+test("알림 설정·회차 관계·잠적 유예·첫 보상 상태가 재시작 뒤에도 유지된다", async () => {
+  const { storage, store } = fresh();
+  const saved: AppDataV2 = {
+    ...emptyData(),
+    settings: { enabled: false, prompted: true, quietStart: 1000, quietEnd: 380, dailyLimit: null },
+    tasks: [{ ...task, category: "기타", repeat: "weekly", callsMuted: true, snoozeAt: 81000,
+      seriesId: "series", previousOccurrenceId: "earlier" }],
+    characterStates: [{ characterId: "mom", failures: 2, missingSince: 300 }],
+    callHistory: [{key:"call-1",at:100}],
+    firstRewardSeen: true,
+  };
+  await storage.setItem(KEY, JSON.stringify(saved));
+  await store.hydrate();
+  expect(store.snapshot()).toEqual(saved);
+});
+
+test("가져올 파일의 항목이 손상됐으면 기존 데이터를 유지한다", async () => {
+  const { store } = fresh();
+  await store.update(d => ({...d,tasks:[task]}));
+  const before = store.snapshot();
+  expect(() => store.parseBackup(JSON.stringify({...emptyData(),tasks:[{id:"broken"}]}))).toThrow();
+  expect(store.snapshot()).toBe(before);
 });

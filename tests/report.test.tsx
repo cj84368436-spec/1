@@ -13,6 +13,7 @@ jest.mock("expo-router", () => ({
   router: { dismissTo: jest.fn(), push: jest.fn() },
 }));
 
+jest.mock("@react-native-async-storage/async-storage", () => ({}));
 let mockData: Data;
 jest.mock("../src/services/store", () => ({
   useData: () => mockData,
@@ -27,6 +28,7 @@ beforeEach(() => {
       {
         id: "b",
         title: "오타 난 일",
+        repeat: "none",
         category: "회사",
         character: "boss",
         createdAt: now - 7200000,
@@ -84,7 +86,7 @@ test("주간 성적표에 달성률·미룬 횟수·도망 횟수·딴짓 빚·�
   expect(screen.getByText(/미룬 1회/)).toBeTruthy();
   expect(screen.getByText(/도망 3회/)).toBeTruthy();
   expect(screen.getByText(/거절 1회/)).toBeTruthy();
-  expect(screen.getByText(/딴짓 빚 15분/)).toBeTruthy();
+  expect(screen.getByText(/딴짓 빚 15분.*가출/)).toBeTruthy();
   expect(screen.getByText(/팀장님의 한줄평/)).toBeTruthy();
   expect(screen.getByText("공유 카드 만들기")).toBeTruthy();
 });

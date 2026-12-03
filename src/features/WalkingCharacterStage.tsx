@@ -50,12 +50,12 @@ const groundTone: Record<Stage, string> = {
   frenzy: "#EBB9A7",
 };
 
-export const walkingStageHeight = 254;
-const figureWidth = 104;
-const figureHeight = 118;
+export const walkingStageHeight = 150;
+const figureWidth = 64;
+const figureHeight = 64;
 const edge = 10;
 /** 캐릭터 발끝과 바닥선이 만나는 높이. */
-const groundLine = 18;
+const groundLine = 9;
 
 export interface WalkingCharacterStageProps {
   info: CharacterInfo;
@@ -87,7 +87,7 @@ function Figure({ info, stage }: { info: CharacterInfo; stage: Stage }) {
         height: figureHeight,
         lineHeight: figureHeight,
         textAlign: "center",
-        fontSize: 78,
+        fontSize: 44,
       }}
     >
       {info.icon}
@@ -101,7 +101,7 @@ export function WalkingCharacterStage({
   mode = "walk",
   roasts,
 }: WalkingCharacterStageProps) {
-  const { width: windowWidth } = useWindowDimensions();
+  const { width: windowWidth, fontScale } = useWindowDimensions();
   const [measured, setMeasured] = useState(0);
   const [index, setIndex] = useState(0);
   const [reduceMotion, setReduceMotion] = useState(false);
@@ -275,7 +275,7 @@ export function WalkingCharacterStage({
       accessible={false}
       onLayout={(e) => setMeasured(Math.round(e.nativeEvent.layout.width))}
       style={{
-        height: walkingStageHeight,
+        height: walkingStageHeight + Math.max(0, fontScale - 1) * 80,
         borderRadius: 22,
         backgroundColor: mode === "runaway" ? "#EFEFE9" : toneOf[stage],
         overflow: "hidden",
@@ -287,14 +287,14 @@ export function WalkingCharacterStage({
             flex: 1,
             alignItems: "center",
             justifyContent: "center",
-            gap: 10,
-            padding: 20,
+            gap: 5,
+            padding: 10,
           }}
         >
           <View
             style={{
-              width: 64,
-              height: 64,
+              width: 48,
+              height: 48,
               borderRadius: 18,
               borderWidth: 2,
               borderStyle: "dashed",
@@ -316,7 +316,7 @@ export function WalkingCharacterStage({
               textAlign: "center",
             }}
           >
-            여기가 원래 서 있던 자리예요. 복귀 미션을 인증하면 다시 걸어 나옵니다.
+            복귀 미션을 인증하면 다시 걸어 나와요.
           </Text>
         </View>
       ) : (
@@ -337,21 +337,21 @@ export function WalkingCharacterStage({
             style={{
               position: "absolute",
               left: edge,
-              bottom: groundLine - 10,
+              bottom: groundLine - 3,
               width: figureWidth,
               alignItems: "center",
               transform: [{ translateX: x }],
             }}
           >
             <View
-              style={{ width: 62, height: 9, borderRadius: 9, backgroundColor: "rgba(32,49,47,0.10)" }}
+              style={{ width: 42, height: 6, borderRadius: 9, backgroundColor: "rgba(32,49,47,0.10)" }}
             />
           </Animated.View>
           <Animated.View
             pointerEvents="none"
             style={{
               position: "absolute",
-              top: 12,
+              top: 5,
               left: 0,
               width: bubbleWidth,
               transform: [{ translateX: bubbleX }],
@@ -364,35 +364,24 @@ export function WalkingCharacterStage({
                 borderWidth: 1.5,
                 borderColor: "rgba(32,49,47,0.16)",
                 paddingHorizontal: 12,
-                paddingVertical: 10,
-                gap: 2,
+                paddingVertical: 5,
               }}
             >
               <Text
-                style={{
-                  fontSize: 12,
-                  lineHeight: 16,
-                  fontWeight: "800",
-                  color: "#135746",
-                  letterSpacing: -0.2,
-                }}
-              >
-                {info.name}
-              </Text>
-              <Text
                 accessibilityLiveRegion="polite"
-                style={{ fontSize: 14, lineHeight: 19, color: "#20312F", fontWeight: "600" }}
+                style={{ fontSize: 14, lineHeight: 18, color: "#20312F", fontWeight: "600" }}
                 numberOfLines={3}
               >
-                {text}
+                <Text style={{ color: "#135746", fontWeight: "800" }}>{info.name}　</Text>
+                <Text>{text}</Text>
               </Text>
               <View
                 style={{
                   alignSelf: "center",
                   width: 10,
                   height: 10,
-                  marginBottom: -16,
-                  marginTop: 3,
+                  marginBottom: -10,
+                  marginTop: -4,
                   backgroundColor: "#FFFFFF",
                   borderRightWidth: 1.5,
                   borderBottomWidth: 1.5,

@@ -1,5 +1,7 @@
 import { useRef, useState } from "react";
 import { Alert, Text, View } from "react-native";
+import { StatusBar } from "expo-status-bar";
+import { characterInfo } from "../../src/content/characters";
 import { useData } from "../../src/services/store";
 import { weeklyMetrics } from "../../src/domain/report";
 import { ShareCard, shareCardData } from "../../src/features/sharing/card";
@@ -12,11 +14,7 @@ import {
 } from "../../src/services/sharing";
 import {
   Button,
-  Card,
-  Label,
   Page,
-  Title,
-  failure,
   goBack,
   row,
   useClock,
@@ -30,7 +28,8 @@ export default function Share() {
     [saved, setSaved] = useState(false);
   const cardRef = useRef<View>(null);
   const metrics = weeklyMetrics(data, now);
-  const card = shareCardData(metrics, now);
+  const voice = characterInfo(data, metrics.character?.id ?? "mom").tone;
+  const card = shareCardData(metrics, now, voice);
 
   async function run(work: (uri: string) => Promise<void>) {
     if (busy) return;
@@ -48,14 +47,11 @@ export default function Share() {
   }
 
   return (
-    <Page>
-      <Label>주간 성적표</Label>
-      <Title>공유 카드</Title>
-      <Card>
-        <Label>
-          비율을 고르면 그 크기로 PNG를 만들어요. 할 일 제목·변명 원문·인증
-          사진은 카드에 넣지 않아요.
-        </Label>
+    <Page tone="#152421">
+      <StatusBar style="light" />
+      <Text accessibilityRole="header" style={{ color: "#F7F5ED", fontSize: 32, fontWeight: "800" }}>
+        공유 카드
+      </Text>
         <View style={row}>
           {(Object.keys(shareSizes) as ShareRatio[]).map((key) => (
             <Button
@@ -93,8 +89,10 @@ export default function Share() {
             })
           }
         />
-        {saved && <Text style={{ fontSize: 15 }}>카드를 만들었어요.</Text>}
-      </Card>
+        {saved && <Text style={{ color: "white" }}>카드를 만들었어요.</Text>}
+        <Text style={{ color: "#C8D9D0", fontSize: 14 }}>
+          할 일 제목·변명 원문·인증 사진은 공유하지 않아요.
+        </Text>
       <Button secondary title="돌아가기" onPress={goBack} />
     </Page>
   );

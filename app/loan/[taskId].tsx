@@ -14,7 +14,7 @@ import {
 import { characterInfo } from "../../src/content/characters";
 import { weekRange } from "../../src/domain/rules";
 import { CharacterAvatar } from "../../src/features/CharacterAvatar";
-import { cancel, loanInterest, remind } from "../../src/services/notifications";
+import { syncCallSchedule } from "../../src/services/callSchedule";
 import {
   Button,
   Card,
@@ -57,7 +57,6 @@ export default function Loan() {
     if (!task || busy || !borrow.ok) return;
     setBusy(true);
     const taskId = task.id;
-    const old = task.notification;
     const actionId =
       action.current ??
       (action.current = `loan:${taskId}:${task.due}:${Date.now()}`);
@@ -66,35 +65,7 @@ export default function Loan() {
       const saved = snapshot();
       const loan = loanForTask(saved, taskId);
       if (!loan || loan.closedAt) throw new Error("대출이 만들어지지 않았어요");
-      const deferred = { ...task, deferredUntil: loan.returnAt };
-      void cancel(old).catch(() => {});
-      const notification = await remind(saved, deferred).catch(() => undefined);
-      if (notification)
-        await update((d) => ({
-          ...d,
-          tasks: d.tasks.map((t) =>
-            t.id === taskId ? { ...t, notification } : t,
-          ),
-        }));
-      for (const tick of loan.ticks) {
-        const id = await loanInterest(saved, deferred, loan, tick).catch(
-          () => undefined,
-        );
-        if (!id) continue;
-        await update((d) => ({
-          ...d,
-          loans: d.loans.map((l) =>
-            l.id === loan.id
-              ? {
-                  ...l,
-                  ticks: l.ticks.map((x) =>
-                    x.id === tick.id ? { ...x, notification: id } : x,
-                  ),
-                }
-              : l,
-          ),
-        }));
-      }
+      await syncCallSchedule();
       setTaken(loan.returnAt);
     } catch {
       failure();

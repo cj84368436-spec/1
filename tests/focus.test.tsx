@@ -1,5 +1,6 @@
 import React from "react";
 import { act, fireEvent, render, screen } from "@testing-library/react-native";
+import { router } from "expo-router";
 import Focus from "../app/focus/[taskId]";
 import type { Data } from "../src/domain/types";
 import { emptyData } from "../src/domain/types";
@@ -10,7 +11,7 @@ jest.mock(
 );
 jest.mock("expo-router", () => ({
   router: { push: jest.fn(), replace: jest.fn() },
-  useLocalSearchParams: () => ({ taskId: "a" }),
+  useLocalSearchParams: () => ({ taskId: "a", start: mockStart }),
 }));
 jest.mock("expo-crypto", () => ({ randomUUID: () => "session-1" }));
 jest.mock("expo-keep-awake", () => ({
@@ -18,10 +19,16 @@ jest.mock("expo-keep-awake", () => ({
   deactivateKeepAwake: jest.fn(async () => {}),
 }));
 jest.mock("../src/services/notifications", () => ({
+  pendingNotifications: async () => mockData.sessions.filter(s=>s.notification).map(s=>({
+    identifier:s.notification, content:{data:{kind:"focusDone",taskId:s.taskId,sessionId:s.id}}
+  })),
+  nativePermissionGranted: async () => true,
+  remind: async () => "deadline-1",
   focusDone: jest.fn(async () => "notification-1"),
   cancel: jest.fn(async () => {}),
 }));
 
+let mockStart: string | undefined;
 let mockData: Data;
 const mockUpdate = jest.fn(async (change: (d: Data) => Data) => {
   mockData = change(mockData);
@@ -38,6 +45,7 @@ const { focusDone, cancel } = require("../src/services/notifications") as {
 };
 
 beforeEach(() => {
+  mockStart = undefined;
   mockData = {
     ...emptyData(),
     onboarded: true,
@@ -45,6 +53,7 @@ beforeEach(() => {
       {
         id: "a",
         title: "서론 쓰기",
+        repeat: "none",
         category: "논문·공부",
         character: "professor",
         createdAt: Date.now(),
@@ -69,6 +78,7 @@ test("집중을 시작하면 타이머 종료 알림을 예약하고 예약 id�
     expect.objectContaining({ tasks: expect.any(Array) }),
     expect.objectContaining({ id: "a" }),
     session.end,
+    session.id,
   );
 });
 
@@ -96,4 +106,31 @@ test("집중을 중단하면 세션을 취소하고 남은 종료 알림도 지�
   });
   expect(mockData.sessions[0].status).toBe("cancelled");
   expect(cancel).toHaveBeenCalledWith("notification-1");
+});
+
+test("전화에서 오면 추가 탭 없이 25분 집중을 시작하고 같은 타이머로 복귀한다", async () => {
+  mockStart = "1";
+  const first = render(<Focus />);
+  await act(async () => {});
+  expect(mockData.sessions).toHaveLength(1);
+  expect(mockData.sessions[0].minutes).toBe(25);
+  first.unmount();
+  render(<Focus />);
+  await act(async () => {});
+  expect(mockData.sessions).toHaveLength(1);
+  expect(focusDone).toHaveBeenCalledTimes(1);
+  expect(screen.getByText("집중 중단")).toBeTruthy();
+});
+
+test("다른 할 일의 집중 타이머가 돌고 있으면 그 화면으로 복귀한다", async () => {
+  mockStart = "1";
+  mockData.sessions.push({
+    id: "active", taskId: "b", minutes: 15, start: Date.now(),
+    end: Date.now() + 900000, exits: 0, warn: false, status: "running",
+  });
+  render(<Focus />);
+  await act(async () => {});
+  expect(mockData.sessions).toHaveLength(1);
+  expect(focusDone).not.toHaveBeenCalled();
+  expect(router.replace).toHaveBeenCalledWith("/focus/b");
 });

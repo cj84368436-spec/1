@@ -11,6 +11,9 @@ import {
   DeadlineOutcome,
   DopamineLoan,
   emptyData,
+  defaultSettings,
+  NotificationSettings,
+  repeats,
   EntitlementCache,
   excuseTypes,
   isCharacterId,
@@ -64,6 +67,7 @@ const optionalString = (v: unknown) =>
 
 function sanitizeProof(value: unknown) {
   if (!isObject(value)) return undefined;
+  if (value.kind === "photo" && value.uri === undefined) return { kind: "photo" as const };
   if (value.kind === "photo" && typeof value.uri === "string" && value.uri)
     return { kind: "photo" as const, uri: value.uri };
   if (
@@ -87,11 +91,16 @@ function sanitizeTask(value: unknown): Task | undefined {
   const task: Task = {
     id: value.id,
     title: value.title,
+    repeat: isOneOf(repeats, value.repeat) ? value.repeat : "none",
     category: value.category,
     character: value.character,
     createdAt: value.createdAt,
     due: value.due,
   };
+  if (typeof value.seriesId === "string") task.seriesId = value.seriesId;
+  if (typeof value.previousOccurrenceId === "string") task.previousOccurrenceId = value.previousOccurrenceId;
+  if (typeof value.callsMuted === "boolean") task.callsMuted = value.callsMuted;
+  if (isNumber(value.snoozeAt)) task.snoozeAt = value.snoozeAt;
   if (typeof value.called === "boolean") task.called = value.called;
   if (typeof value.notification === "string")
     task.notification = value.notification;
@@ -230,7 +239,7 @@ function sanitizeCharacterState(value: unknown): CharacterState | undefined {
     characterId: value.characterId,
     failures: Math.max(0, Math.floor(value.failures)),
   };
-  for (const field of ["runawayAt", "returnedAt", "lastOutcomeDue"] as const) {
+  for (const field of ["missingSince", "runawayAt", "returnedAt", "lastOutcomeDue"] as const) {
     const n = optionalNumber(value[field]);
     if (n === null) return undefined;
     if (n !== undefined) state[field] = n;
@@ -253,7 +262,9 @@ function sanitizeMission(value: unknown): ReturnMission | undefined {
   if (value.verification !== undefined) {
     if (!isObject(value.verification) || !isNumber(value.verification.at))
       return undefined;
-    if (
+    if (value.verification.kind === "photo" && value.verification.uri === undefined)
+      mission.verification = { kind: "photo", at: value.verification.at };
+    else if (
       value.verification.kind === "photo" &&
       typeof value.verification.uri === "string" &&
       value.verification.uri
@@ -349,6 +360,21 @@ function sanitizeEntitlements(value: unknown): EntitlementCache {
   return ent;
 }
 
+function readSettings(value: unknown, existingTasks: boolean): NotificationSettings {
+  const settings = { ...defaultSettings, prompted: existingTasks };
+  if (!isObject(value)) return settings;
+  if (typeof value.enabled === "boolean") settings.enabled = value.enabled;
+  if (typeof value.prompted === "boolean") settings.prompted = value.prompted;
+  for (const key of ["quietStart", "quietEnd"] as const) {
+    const minute = value[key];
+    if (isNumber(minute) && Number.isInteger(minute) && minute >= 0 && minute < 1440)
+      settings[key] = minute;
+  }
+  if (value.dailyLimit === null || value.dailyLimit === 3 || value.dailyLimit === 5)
+    settings.dailyLimit = value.dailyLimit;
+  return settings;
+}
+
 type Parsed<T> = { data: T; dropped: number };
 
 function collect<T>(
@@ -422,6 +448,12 @@ function parse(raw: string): Parsed<AppDataV2> | null {
 
   const data: AppDataV2 = {
     version: 2,
+    callHistory: Array.isArray(value.callHistory) ? value.callHistory.flatMap(entry =>
+      isObject(entry) && typeof entry.key === "string" && isNumber(entry.at)
+        ? [{key: entry.key, at:entry.at}] : []
+    ) : [],
+    settings: readSettings(value.settings, tasks.items.length > 0),
+    ...(value.firstRewardSeen === true || tasks.items.some(t => t.completion) ? {firstRewardSeen:true} : {}),
     onboarded: value.onboarded === true,
     tasks: tasks.items,
     sessions: sessions.items,
@@ -440,6 +472,17 @@ function parse(raw: string): Parsed<AppDataV2> | null {
     else dropped++;
   }
   return { data, dropped };
+}
+
+/** 사용자가 고른 백업은 손상된 항목을 조용히 버리는 대신 전체를 거부한다. */
+export function parseBackup(raw: string): AppDataV2 {
+  const value: unknown = JSON.parse(raw);
+  const collections = ["tasks", "sessions", "events", "outcomes", "loans", "characterStates", "missions", "customCharacters"];
+  if (!isObject(value) || collections.some(key => !Array.isArray(value[key])))
+    throw Error("올바른 제발좀해 백업 파일을 선택해 주세요.");
+  const parsed = parse(raw);
+  if (!parsed || parsed.dropped > 0) throw Error("손상된 백업은 복원할 수 없어요.");
+  return parsed.data;
 }
 
 /** v1 저장 문자열 → 검증된 DataV1. 항목 단위로 깨진 것은 버린다. */

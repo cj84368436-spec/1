@@ -10,6 +10,7 @@ import {
 import { Data, empty, Task } from "../src/domain/types";
 const now = +new Date(2026, 11, 2, 13);
 const task: Task = {
+  repeat: "none",
   id: "a",
   title: "서론",
   character: "professor",
