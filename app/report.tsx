@@ -15,6 +15,7 @@ import { rateLabel, weeklyMetrics } from "../src/domain/report";
 import { characterInfo } from "../src/content/characters";
 import { line } from "../src/content/select";
 import { CharacterAvatar } from "../src/features/CharacterAvatar";
+import { trialTasks } from "../src/domain/trial";
 import type { Proof } from "../src/domain/types";
 
 function proofLabel(proof: Proof, exits?: number) {
@@ -27,7 +28,7 @@ function proofLabel(proof: Proof, exits?: number) {
 export default function Report() {
   const data = useData(),
     now = useClock(),
-    { taskId } = useLocalSearchParams<{ taskId?: string }>();
+    { taskId, view } = useLocalSearchParams<{ taskId?: string; view?: string }>();
   const t = data.tasks.find((t) => t.id === taskId),
     widget = widgetLines(buildWidget(data, now)),
     metrics = weeklyMetrics(data, now),
@@ -37,6 +38,30 @@ export default function Report() {
       proof?.kind === "focus"
         ? data.sessions.find((s) => s.id === proof.sessionId)
         : undefined;
+  if (view === "today") {
+    const today = new Date(now).toDateString();
+    const completed = data.tasks.filter(t => t.completion && new Date(t.completion.at).toDateString() === today)
+      .sort((a, b) => b.completion!.at - a.completion!.at);
+    const trial = data.trial;
+    const stampedToday = trial?.completedAt !== undefined && new Date(trial.completedAt).toDateString() === today;
+    return (
+      <Page>
+        <Title>오늘 해낸 일</Title>
+        {stampedToday && <Card tone="#E1EFE1">
+          <Label>첫 체험 · 2분 완료 도장</Label>
+          <Title>{trialTasks[trial.character].title}</Title>
+          <Label>{characterInfo(data, trial.character).name}와 2분을 채웠어요.</Label>
+        </Card>}
+        {completed.map(t => <Card key={t.id}>
+          <Title>{t.title}</Title>
+          <Label>{proofLabel(t.completion!.proof)}</Label>
+        </Card>)}
+        {!stampedToday && !completed.length && <Label>오늘 완료한 일이 아직 없어요.</Label>}
+        <Button title="할 일 등록" onPress={() => router.push("/tasks/new")} />
+        <Button secondary title="홈으로" onPress={() => router.dismissTo("/home")} />
+      </Page>
+    );
+  }
   return (
     <Page>
       <Label>제발좀해</Label>

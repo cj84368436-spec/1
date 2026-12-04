@@ -12,7 +12,8 @@ function portable(data: AppDataV2) {
   return {
     ...records,
     settings,
-    tasks: data.tasks.map(({ notification, ...task }) => {
+    tasks: data.tasks.map(({ notification, snooze, ...fields }) => {
+      const task = snooze ? { ...fields, snooze: { at: snooze.at } } : fields;
       if (task.completion?.proof.kind !== "photo") return task;
       return { ...task, completion: { ...task.completion, proof: { kind: "photo" as const } } };
     }),

@@ -31,9 +31,9 @@ export function CharacterAvatar({
         style={{
           width: size,
           height: size,
-          borderRadius: Math.round(size * 0.3),
+          borderRadius: info.photoUri ? Math.round(size * 0.3) : 0,
         }}
-        resizeMode="cover"
+        resizeMode={info.photoUri ? "cover" : "contain"}
       />
     );
   return (

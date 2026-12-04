@@ -15,7 +15,6 @@ import { canBorrow, runningLoan } from "../src/domain/loans";
 import { isRunaway, runawayCharacters } from "../src/domain/state";
 import { activeMission } from "../src/domain/missions";
 import { needsReassign } from "../src/domain/entitlements";
-import { callsEnabled } from "../src/domain/callPolicy";
 import { gracePeriod } from "../src/domain/deadlines";
 import { deadlineStreak } from "../src/domain/routines";
 import { syncCallSchedule } from "../src/services/callSchedule";
@@ -64,10 +63,14 @@ export default function Home() {
   const done = data.tasks
     .filter((t) => t.completion)
     .sort((a, b) => b.completion!.at - a.completion!.at);
-  const first = tasks[0];
+  const running = data.sessions.find(s => s.status === "running" && s.end > now);
+  const first = tasks.find(t => t.id === running?.taskId) ?? tasks[0];
+  const [showOthers, setShowOthers] = useState(false);
+  const visibleTasks = first ? [first, ...(showOthers ? tasks.filter(t => t !== first) : [])] : [];
+  const resumeFirst = first && data.sessions.some(s => s.taskId === first.id && s.status !== "cancelled");
   const runaways = runawayCharacters(data);
-  // 무대에 세울 캐릭터: 아직 가출하지 않은 가장 급한 할 일의 담당 → 마지막으로 쓴 캐릭터.
-  const roamTask = tasks.find((t) => !isRunaway(data, t.character));
+  // 대표 할 일의 담당을 무대에 세우고 가출 중이면 빈자리를 보여 준다.
+  const roamTask = first && !isRunaway(data, first.character) ? first : undefined;
   const roamId =
     roamTask?.character ??
     first?.character ??
@@ -148,12 +151,7 @@ export default function Home() {
         mode={roamRunaway ? "runaway" : roamTask ? "walk" : "idle"}
         roasts={roamRoasts}
       />
-      {first ? (
-        <View style={{ ...row, alignItems: "center", justifyContent: "space-between" }}>
-          <Label>진행 중 {tasks.length}건</Label>
-          <Button secondary title="＋ 할 일 등록" onPress={() => router.push("/tasks/new")} />
-        </View>
-      ) : (
+      {!first && (
         <Card>
           <Label>남은 할 일이 없어요. 새 할 일을 등록해 보세요.</Label>
           <View style={row}>
@@ -165,19 +163,20 @@ export default function Home() {
         </Card>
       )}
 
-      {tasks.map((t) => {
+      {visibleTasks.map((t) => {
         const s = stage(t.due, now);
         const info = characterInfo(data, t.character);
         const mins = Math.ceil(Math.abs(t.due - now) / 60000);
         const expanded = expandedId === t.id;
         const expired = needsReassign(data, t, now);
-        const canCall = callsEnabled(data, t);
-        const proofPrimary = expired || !canCall || t.due < now;
+        const canCall = !t.completion && !expired;
+        const proofPrimary = !canCall || t.due < now;
         const primary = proofPrimary
           ? { title: "완료 인증", path: "/proof/" }
           : { title: "지금 채찍질", path: "/call/" };
         return (
           <Card key={t.id}>
+            {t === first && <Label>지금 할 일</Label>}
             <View style={{ flexDirection: "row", alignItems: "center", gap: 8 }}>
               <Text style={{ flex: 1, color: ink, fontSize: 23, fontWeight: "800" }}>{t.title}</Text>
               <Pressable
@@ -204,14 +203,18 @@ export default function Home() {
               <Label>딴짓 빌림 · {deadlineTime.format(t.deferredUntil!)}에 복귀</Label>
             )}
             {expired && <Label>{info.name} 사용 권한이 끝났어요. 담당을 바꿔서 이어가세요.</Label>}
-            <Button title={primary.title} onPress={() => router.push(primary.path + t.id)} />
+            {t === first ? <Button title={resumeFirst ? "집중 이어서" : "2분 시작"} onPress={() =>
+              resumeFirst ? router.push("/focus/" + t.id)
+                : router.push({ pathname: "/focus/[taskId]", params: { taskId: t.id, start: "quick" } })
+            } /> : <Button title={primary.title} onPress={() => router.push(primary.path + t.id)} />}
             {expanded && (
               <View style={{ gap: 10 }}>
                 <Label>{line(info.tone, s, t.createdAt, info.tone)}</Label>
                 <View style={row}>
+                  {canCall && <Button secondary title={t === first ? "지금 채찍질" : "전화 걸기"} onPress={() => router.push("/call/" + t.id)} />}
                   {expired && <Button secondary title="담당 변경" onPress={() => router.push("/assign/" + t.id)} />}
                   <Button secondary title="집중 타이머" onPress={() => router.push("/focus/" + t.id)} />
-                  {!proofPrimary && <Button secondary title="완료 인증" onPress={() => router.push("/proof/" + t.id)} />}
+                  {(t === first || !proofPrimary) && <Button secondary title="완료 인증" onPress={() => router.push("/proof/" + t.id)} />}
                   <Button secondary title="변명 변기통" onPress={() => router.push({
                     pathname: "/excuse/[taskId]", params: { taskId: t.id },
                   })} />
@@ -230,6 +233,13 @@ export default function Home() {
           </Card>
         );
       })}
+
+      {first && <View style={row}>
+        {tasks.length > 1 && <Button secondary title={showOthers ? "다른 할 일 접기" : `다른 할 일 ${tasks.length - 1}건 보기`}
+          onPress={() => setShowOthers(v => !v)} />}
+        <Button secondary title="＋ 할 일 등록" onPress={() => router.push("/tasks/new")} />
+      </View>}
+      <Label>기기 알림을 켜면 잠금화면에 마감 알림이 와요. 누르면 앱 안에서 캐릭터 전화를 받아요.</Label>
 
       {missing.map((state) => (
         <Card key={"missing-" + state.characterId} tone="#FCEFD8">

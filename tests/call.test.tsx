@@ -3,6 +3,7 @@ import { Text } from "react-native";
 import { act, fireEvent, render, screen } from "@testing-library/react-native";
 import Layout from "../app/_layout";
 import Call from "../app/call/[taskId]";
+import Trial from "../app/trial";
 import DemoCall from "../app/call";
 import Onboarding from "../app/onboarding";
 import { router } from "expo-router";
@@ -37,11 +38,13 @@ jest.mock("@react-navigation/native", () => ({ useIsFocused: () => true }));
 jest.mock("../src/services/callSchedule", () => ({
   snoozeCall: jest.fn(async () => true),
 }));
+jest.mock("../src/services/awake", () => ({ useScreenAwake: jest.fn() }));
 jest.mock("expo-audio", () => ({
   createAudioPlayer: () => ({ play: jest.fn(), remove: jest.fn() }),
   setAudioModeAsync: async () => {},
 }));
 jest.mock("expo-router", () => ({
+  Redirect: ({ href }: { href: string }) => require("react").createElement(require("react-native").Text, null, "이동 " + href),
   Stack: () => mockStack(),
   router: {
     canGoBack: () => true,
@@ -102,7 +105,8 @@ test("받으면 광기 대사가 출력되고 정상 종료에는 거절 경고�
   await screen.findByText("거절");
   fireEvent.press(screen.getByText("📞 받기"));
   act(() => jest.advanceTimersByTime(5000));
-  expect(lines.professor.frenzy.some((s) => screen.queryByText(s))).toBe(true);
+  expect(screen.getByText(/‘서론 쓰기’ 진행 상황/)).toBeTruthy();
+  expect(lines.professor.frenzy.some((s) => screen.queryByText(s, { exact: false }))).toBe(true);
   fireEvent.press(screen.getByText("통화 종료"));
   expect(screen.getByText("이전 화면")).toBeTruthy();
   expect(screen.queryByText(/^지도교수님 · /)).toBeNull();
@@ -129,20 +133,60 @@ test("통화를 5분 미루면 예약한 뒤 이전 화면으로 돌아간다", 
   expect(mockData.events).toHaveLength(0);
 });
 
-test.each([["엄마", "mom"], ["지도교수님", "professor"], ["팀장님", "boss"]] as const)("%s 체험은 선택한 캐릭터를 전달하고 데이터를 저장하지 않는다", (name, character) => {
+test.each([["엄마", "mom"], ["지도교수님", "professor"], ["팀장님", "boss"]] as const)("%s 체험은 선택한 캐릭터를 전달하고 실제 할 일 없이 2분 체험을 시작한다", async (name, character) => {
+  mockData = emptyData();
   const choose = render(<Onboarding />);
   fireEvent.press(screen.getByRole("radio", { name }));
   fireEvent.press(screen.getByText("지금 전화 받아보기"));
   expect(router.push).toHaveBeenCalledWith({ pathname: "/call", params: { character } });
   choose.unmount();
   mockParams = { character };
-  render(<DemoCall />);
+  const demo = render(<DemoCall />);
   expect(screen.getByText(name)).toBeTruthy();
   fireEvent.press(screen.getByText("📞 받기"));
   act(() => jest.advanceTimersByTime(5000));
-  expect(lines[character].frenzy.some((s) => screen.queryByText(s))).toBe(true);
-  fireEvent.press(screen.getByText("내일 할 일 등록하기"));
-  expect(router.replace).toHaveBeenCalledWith({ pathname: "/tasks/new", params: { first: "1", character } });
-  expect(mockUpdate).not.toHaveBeenCalled();
+  expect(lines[character].frenzy.some((s) => screen.queryByText(s, { exact: false }))).toBe(true);
+  await act(async () => { fireEvent.press(screen.getByText("2분만 시작")); });
+  demo.rerender(<DemoCall />);
+  expect(screen.getByText("이동 /trial")).toBeTruthy();
+  expect(mockData.trial).toEqual({ character, end: Date.now() + 120000 });
+  expect(mockData.tasks).toEqual([]);
+  expect(mockData.sessions).toEqual([]);
   expect(snoozeCall).not.toHaveBeenCalled();
+});
+
+test("체험 도중 재진입하면 남은 시간부터 이어서 한 번만 도장을 받는다", async () => {
+  const end = Date.now() + 120000;
+  const tasks = mockData.tasks;
+  mockData = { ...mockData, onboarded: false, trial: { character: "mom", end } };
+  const first = render(<Trial />);
+  expect(screen.getByText("2:00")).toBeTruthy();
+  first.unmount();
+  act(() => jest.advanceTimersByTime(90000));
+  const again = render(<Trial />);
+  expect(screen.getByText("0:30")).toBeTruthy();
+  await act(async () => { jest.advanceTimersByTime(30000); });
+  again.rerender(<Trial />);
+  expect(screen.getByText("첫 완료 도장")).toBeTruthy();
+  expect(mockData.trial?.completedAt).toBe(end);
+  expect(mockData.tasks).toBe(tasks);
+  expect(mockData.sessions).toEqual([]);
+  expect(mockData.settings.prompted).toBe(false);
+  await act(async () => { fireEvent.press(screen.getByText("오늘 해낸 일 보기")); });
+  expect(mockData.onboarded).toBe(true);
+  expect(router.replace).toHaveBeenCalledWith({ pathname: "/report", params: { view: "today" } });
+});
+
+test.each(["onboarding", "call", "trial"])("체험 건너뛰기(%s)는 도장을 찍지 않고 홈으로 간다", async route => {
+  mockData = emptyData();
+  if (route === "trial") mockData.trial = { character: "boss", end: Date.now() + 5000 };
+  const View = route === "trial" ? Trial : route === "call" ? DemoCall : Onboarding;
+  const tree = render(<View />);
+  await act(async () => { fireEvent.press(screen.getByText("체험 건너뛰기")); });
+  expect(mockData.onboarded).toBe(true);
+  expect(mockData.trial).toBeUndefined();
+  expect(mockData.settings.prompted).toBe(false);
+  expect(mockData.tasks).toHaveLength(0);
+  tree.rerender(<View />);
+  expect(screen.getByText("이동 /home")).toBeTruthy();
 });

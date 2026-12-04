@@ -24,7 +24,6 @@ import { complete } from "../../src/domain/rules";
 import { useData, update, snapshot } from "../../src/services/store";
 import { cancel } from "../../src/services/notifications";
 import { syncCallSchedule } from "../../src/services/callSchedule";
-import { hasPro } from "../../src/domain/entitlements";
 import { characterInfo, type CharacterInfo } from "../../src/content/characters";
 import { line } from "../../src/content/select";
 import { CharacterAvatar } from "../../src/features/CharacterAvatar";
@@ -62,15 +61,9 @@ export default function ProofScreen() {
     [camera, setCamera] = useState(false),
     [ready, setReady] = useState(false),
     [busy, setBusy] = useState(false),
-    [reward, setReward] = useState<{ at: number; offer: boolean } | null>(null),
-    [showOffer, setShowOffer] = useState(false);
+    [reward, setReward] = useState<number | null>(null);
   const lens = useRef<CameraView>(null),
     lock = useRef(false);
-  useEffect(() => {
-    if (!reward?.offer || !focused) return;
-    const timeout = setTimeout(() => setShowOffer(true), 1300);
-    return () => clearTimeout(timeout);
-  }, [reward, focused]);
 
   if (!task) return <Missing />;
   const id = task.id;
@@ -79,16 +72,13 @@ export default function ProofScreen() {
   );
   async function finish(proof: Proof) {
     const at = Date.now();
-    let offer = false;
     await update((d) => {
       const next = complete(d, id, proof, at);
       if (next === d) throw Error("인증 조건 미충족");
-      if (d.firstRewardSeen) return next;
-      offer = !d.tasks.some((item) => item.completion) && !hasPro(d.entitlements, at);
       return { ...next, firstRewardSeen: true };
     });
     void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success).catch(() => {});
-    setReward({ at, offer });
+    setReward(at);
     void syncCallSchedule().catch(() => {});
     const saved = snapshot().tasks.find((t) => t.id === id);
     void cancel(saved?.notification).catch(() => {});
@@ -143,25 +133,15 @@ export default function ProofScreen() {
         "기기 설정에서 허용하거나 다른 인증 방식을 선택해 주세요.",
       );
   }
-  const openReport = () =>
-    router.replace({ pathname: "/report", params: { taskId: id } });
-  if (reward) {
+  if (reward !== null) {
     const info = characterInfo(data, task.character);
-    const eligible = reward.offer && !hasPro(data.entitlements, now);
     return (
       <Page tone="#E1EFE1">
         <Label>{task.title} · 완료</Label>
-        <Celebration info={info} at={reward.at} />
-        {showOffer && eligible ? (
-          <Card>
-            <Label>제발좀해 Pro</Label>
-            <Text style={{ fontSize: 22, lineHeight: 31, fontWeight: "800", color: "#20312F" }}>
-              방금 그 목소리 내일도 듣기 · 실제 내 지인 사진/이름/말투 넣기
-            </Text>
-            <Button title="스토어 보기" onPress={() => router.replace("/store")} />
-            <Button secondary title="나중에" onPress={openReport} />
-          </Card>
-        ) : !eligible && <Button title="성적표에서 보기" onPress={openReport} />}
+        <Celebration info={info} at={reward} />
+        <Button title="오늘 해낸 일 보기" onPress={() => router.replace({
+          pathname: "/report", params: { view: "today" },
+        })} />
       </Page>
     );
   }

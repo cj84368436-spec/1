@@ -62,8 +62,8 @@ export const proCopy = {
   monthlyProductId: productIds.proMonthly,
   yearlyProductId: productIds.proYearly,
   benefits: [
+    "실제 내 지인 사진·이름·말투 커스텀",
     "잠금 캐릭터 4종 전부 사용",
-    "나만의 캐릭터 만들기·편집",
     "새 캐릭터·대사 업데이트 포함",
   ],
 };
@@ -92,7 +92,7 @@ export const legalLinks = {
 
 export const storeCopy = {
   title: "제발좀해 스토어",
-  freeNote: "엄마·지도교수님, 변명·사채·복귀 미션, 기본 성적표 공유와 위젯은 계속 무료예요.",
+  freeNote: "엄마·지도교수님의 기본 전화와 집중, 변명·사채·복귀 미션, 기본 성적표 공유와 위젯은 계속 무료예요.",
   restore: "구매 복원",
   manage: "구독 관리",
   unavailable:

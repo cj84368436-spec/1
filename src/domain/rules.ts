@@ -1,3 +1,4 @@
+import { deadlineCallAt } from "./callPolicy";
 import { gracePeriod } from "./deadlines";
 import { nextOccurrence } from "./routines";
 import { Data, Proof, Stage, Task } from "./types";
@@ -15,10 +16,7 @@ export function dayLabel(due: number, now: number) {
   return delta === 0 ? "D-Day" : delta > 0 ? "D-" + delta : "D+" + -delta;
 }
 export function shouldCall(t: Task, now: number) {
-  // 도파민 사채로 빌린 동안에는 그 할 일의 자동 전화를 미룬다.
-  if (t.snoozeAt && t.snoozeAt > now) return false;
-  if (t.deferredUntil && t.deferredUntil > now) return false;
-  return !t.completion && !t.called && t.due >= now && t.due - now <= 600000;
+  return !t.completion && !t.called && t.due >= now && now >= deadlineCallAt(t);
 }
 export function complete(
   data: Data,
@@ -40,7 +38,7 @@ export function complete(
   )
     return data;
   const tasks = data.tasks.map(t => t.id === id
-    ? { ...t, deferredUntil: undefined, snoozeAt: undefined, completion: { at: now, proof } }
+    ? { ...t, deferredUntil: undefined, snooze: undefined, completion: { at: now, proof } }
     : t);
   if (!tasks.some(t => t.previousOccurrenceId === id)) {
     const next = nextOccurrence(task, now);

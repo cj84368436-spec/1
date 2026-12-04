@@ -1,6 +1,12 @@
 import React from "react";
 import { act, fireEvent, render, screen, waitFor } from "@testing-library/react-native";
 import Share from "../app/report/share";
+import CharacterSample from "../app/characters/sample";
+import { loadCatalog, purchase } from "../src/services/purchases";
+import { line } from "../src/content/select";
+import { productIds } from "../src/content/store";
+import { router } from "expo-router";
+import * as Speech from "expo-speech";
 import Store from "../app/store";
 import type { Data } from "../src/domain/types";
 import { emptyData } from "../src/domain/types";
@@ -10,6 +16,7 @@ jest.mock(
   () => require("react-native-safe-area-context/jest/mock").default,
 );
 jest.mock("expo-router", () => ({
+  useLocalSearchParams: () => mockParams,
   router: { push: jest.fn(), replace: jest.fn(), dismissTo: jest.fn(), back: jest.fn() },
 }));
 jest.mock("react-native-view-shot", () => ({
@@ -25,6 +32,12 @@ jest.mock("expo-media-library", () => ({
   saveToLibraryAsync: jest.fn(async () => {}),
 }));
 
+jest.mock("@react-navigation/native", () => ({ useIsFocused: () => true }));
+jest.mock("expo-speech", () => ({ speak: jest.fn(), stop: jest.fn(async () => {}) }));
+jest.mock("../src/services/purchases", () => ({
+  loadCatalog: jest.fn(), purchase: jest.fn(), restore: jest.fn(),
+}));
+let mockParams: Record<string, string> = {};
 let mockData: Data;
 const mockUpdate = jest.fn(async (change: (d: Data) => Data) => {
   mockData = change(mockData);
@@ -56,6 +69,8 @@ beforeEach(() => {
     ],
   };
   jest.clearAllMocks();
+  mockParams = {};
+  jest.mocked(loadCatalog).mockResolvedValue({ mode: "unavailable", products: [] });
 });
 
 test("공유 카드는 비율을 골라 PNG로 만들고 시스템 공유 시트를 연다", async () => {
@@ -97,6 +112,38 @@ test("스토어는 키가 없어도 상품 구조와 약관 링크를 보여 주
   expect(screen.getByText("구매 복원")).toBeTruthy();
   expect(screen.getByText("이용약관")).toBeTruthy();
   expect(screen.getByText("개인정보처리방침")).toBeTruthy();
-  const buy = screen.getAllByText("구매")[0];
-  expect(buy).toBeTruthy();
+  expect(screen.getAllByText("샘플 듣기")).toHaveLength(4);
+  expect(screen.getByRole("button", { name: /월간/ })).toBeDisabled();
+});
+
+test("잠금 캐릭터 선택은 한국어 샘플을 재생하며 직접 팩을 열어야 구매할 수 있다", async () => {
+  mockParams = { character: "coach" };
+  const sample = render(<CharacterSample />);
+  const phrase = line("coach", "urgent", 0);
+  expect(screen.getByText(phrase)).toBeTruthy();
+  expect(Speech.speak).toHaveBeenCalledWith(phrase, expect.objectContaining({ language: "ko-KR" }));
+  fireEvent.press(screen.getByText("샘플 다시 듣기"));
+  expect(Speech.speak).toHaveBeenCalledTimes(2);
+  fireEvent.press(screen.getByText("헬스장 관장님 팩 보기"));
+  expect(router.push).toHaveBeenCalledWith({ pathname: "/store", params: { pack: "coach" } });
+  expect(purchase).not.toHaveBeenCalled();
+  sample.unmount();
+  expect(Speech.stop).toHaveBeenCalled();
+  mockParams = { pack: "coach" };
+  jest.mocked(loadCatalog).mockResolvedValue({ mode: "ready", products: [{ id: productIds.packCoach, title: "관장님 팩", kind: "pack", priceLabel: "₩3,300" }] });
+  jest.mocked(purchase).mockResolvedValue({ ok: false, reason: "cancelled" });
+  render(<Store />);
+  const buy = await screen.findByText("영구 소장 · ₩3,300");
+  expect(screen.queryByText(/월간/)).toBeNull();
+  expect(purchase).not.toHaveBeenCalled();
+  await act(async () => { fireEvent.press(buy); });
+  expect(purchase).toHaveBeenCalledWith(productIds.packCoach);
+});
+
+test("Pro로 사용할 수 있는 캐릭터와 단건으로 영구 소장한 캐릭터를 구분한다", async () => {
+  mockData.entitlements = { ...mockData.entitlements, pro: true, packs: ["boss"] };
+  render(<Store />);
+  await screen.findByText(/지금은 스토어에 연결할 수 없어요/);
+  expect(screen.getByText("팀장님 팩 · 영구 소장 중")).toBeTruthy();
+  expect(screen.getByText("헬스장 관장님 팩 · 구독 중 사용")).toBeTruthy();
 });

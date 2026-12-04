@@ -100,13 +100,22 @@ function sanitizeTask(value: unknown): Task | undefined {
   if (typeof value.seriesId === "string") task.seriesId = value.seriesId;
   if (typeof value.previousOccurrenceId === "string") task.previousOccurrenceId = value.previousOccurrenceId;
   if (typeof value.callsMuted === "boolean") task.callsMuted = value.callsMuted;
-  if (isNumber(value.snoozeAt)) task.snoozeAt = value.snoozeAt;
+  if (isNumber(value.deadlineChangedAt)) task.deadlineChangedAt = value.deadlineChangedAt;
   if (typeof value.called === "boolean") task.called = value.called;
   if (typeof value.notification === "string")
     task.notification = value.notification;
   const deferred = optionalNumber(value.deferredUntil);
   if (deferred === null) return undefined;
   if (deferred !== undefined) task.deferredUntil = deferred;
+  if (isObject(value.snooze) && isNumber(value.snooze.at)) {
+    task.snooze = { at: value.snooze.at };
+    if (typeof value.snooze.notification === "string") task.snooze.notification = value.snooze.notification;
+  } else if (isNumber(value.snoozeAt)) {
+    // 이전 버전은 마지막 스누즈의 예약 ID와 수신 여부를 마감 전화 필드에 썼다.
+    task.snooze = { at: value.snoozeAt, notification: task.notification };
+    delete task.notification;
+    if (value.snoozeAt < task.due - 600000) delete task.called;
+  }
   if (value.completion !== undefined) {
     if (!isObject(value.completion) || !isNumber(value.completion.at))
       return undefined;
@@ -121,7 +130,7 @@ function sanitizeSession(value: unknown): Session | undefined {
   if (!isObject(value)) return undefined;
   if (typeof value.id !== "string" || !value.id) return undefined;
   if (typeof value.taskId !== "string" || !value.taskId) return undefined;
-  if (!sessionMinutes.includes(value.minutes as 15 | 25 | 50)) return undefined;
+  if (!sessionMinutes.includes(value.minutes as Session["minutes"])) return undefined;
   if (
     !isNumber(value.start) ||
     !isNumber(value.end) ||
@@ -466,6 +475,12 @@ function parse(raw: string): Parsed<AppDataV2> | null {
     entitlements: sanitizeEntitlements(value.entitlements),
     judgedFrom: isNumber(value.judgedFrom) ? value.judgedFrom : 0,
   };
+  const trial = value.trial;
+  if (isObject(trial) && isNumber(trial.end) &&
+      (trial.character === "mom" || trial.character === "professor" || trial.character === "boss")) {
+    data.trial = { character: trial.character, end: trial.end };
+    if (isNumber(trial.completedAt)) data.trial.completedAt = trial.completedAt;
+  }
   if (value.widget !== undefined) {
     const widget = sanitizeWidget(value.widget);
     if (widget) data.widget = widget;

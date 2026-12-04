@@ -22,6 +22,15 @@ interface CallProps {
   demo?: boolean;
 }
 
+const openings: Record<CharacterInfo["tone"], (title: string) => string> = {
+  mom: t => `‘${t}’ 한다더니, 시작은 했니?`,
+  professor: t => `‘${t}’ 진행 상황을 들을 수 있을까요?`,
+  boss: t => `‘${t}’ 건으로 전화했어요.`,
+  coach: t => `‘${t}’ 시작할 시간입니다!`,
+  roommate: t => `‘${t}’ 아직 할 일 목록에 있던데?`,
+  ex: t => `‘${t}’ 한다던 거 기억나?`,
+};
+
 export function IncomingCall({
   info, title, due, startTitle, onStart, onClose, onDecline, onSnooze, busy, demo,
 }: CallProps) {
@@ -31,7 +40,7 @@ export function IncomingCall({
   const [answered, setAnswered] = useState(false);
   const [seed] = useState(Date.now);
   const [visible, setVisible] = useState(0);
-  const speech = line(info.tone, "frenzy", seed);
+  const speech = openings[info.tone](title) + " " + line(info.tone, "frenzy", seed);
   const seconds = Math.max(0, Math.ceil((due - now) / 1000));
 
   useEffect(() => {
@@ -90,7 +99,7 @@ export function IncomingCall({
       {onSnooze && <Button secondary title="5분 뒤 다시 전화" disabled={busy} onPress={onSnooze} />}
       <Button
         secondary
-        title={answered ? "통화 종료" : demo ? "다시 고르기" : "거절"}
+        title={demo ? "체험 건너뛰기" : answered ? "통화 종료" : "거절"}
         disabled={busy}
         onPress={answered ? onClose : onDecline}
       />

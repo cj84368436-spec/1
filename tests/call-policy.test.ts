@@ -11,11 +11,11 @@ test("예약된 전화와 이미 받은 전화를 합산하고 음소거한 할 
   expect(plannedCalls(d,NOW).map(c=>c.task.id)).toEqual(["1","2"]);
   expect(plannedCalls({...d,settings:{...d.settings,dailyLimit:5}},NOW)).toHaveLength(4);
   expect(plannedCalls({...d,settings:{...d.settings,dailyLimit:null}},NOW)).toHaveLength(5);
-  expect(plannedCalls({...d,settings:{...d.settings,enabled:false}},NOW)).toEqual([]);
+  expect(plannedCalls({...d,settings:{...d.settings,enabled:false}},NOW)).toEqual(plannedCalls(d,NOW));
 });
 test("다시 전화는 원래 마감을 지나도 5분 뒤에 한 번만 전달할 수 있다", () => {
   const at=NOW+300000;
-  const d = data({tasks:[task({id:"a",due:NOW+1000,snoozeAt:at})]});
+  const d = data({tasks:[task({id:"a",due:NOW+1000,snooze:{at}})]});
   const [c] = plannedCalls(d,at);
   expect(c.at).toBe(at);
   expect(plannedCalls({...d,callHistory:[{key:c.key,at}]},at+100)).toHaveLength(0);

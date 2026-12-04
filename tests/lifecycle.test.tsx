@@ -78,7 +78,7 @@ beforeEach(() => {
         repeat: "none",
         category: "논문·공부",
         character: "professor",
-        createdAt: now() - 1000,
+        createdAt: now() - 3600000,
         due: now() + 9 * 60000,
       },
     ],

@@ -263,7 +263,7 @@ test("알림 설정·회차 관계·잠적 유예·첫 보상 상태가 재시�
   const saved: AppDataV2 = {
     ...emptyData(),
     settings: { enabled: false, prompted: true, quietStart: 1000, quietEnd: 380, dailyLimit: null },
-    tasks: [{ ...task, category: "기타", repeat: "weekly", callsMuted: true, snoozeAt: 81000,
+    tasks: [{ ...task, category: "기타", repeat: "weekly", callsMuted: true, snooze: { at: 81000 },
       seriesId: "series", previousOccurrenceId: "earlier" }],
     characterStates: [{ characterId: "mom", failures: 2, missingSince: 300 }],
     callHistory: [{key:"call-1",at:100}],
@@ -280,4 +280,30 @@ test("가져올 파일의 항목이 손상됐으면 기존 데이터를 유지�
   const before = store.snapshot();
   expect(() => store.parseBackup(JSON.stringify({...emptyData(),tasks:[{id:"broken"}]}))).toThrow();
   expect(store.snapshot()).toBe(before);
+});
+
+test("구버전에서 이미 받은 이른 스누즈를 재전송하지 않고 원래 마감 예약을 복구한다", async () => {
+  const { storage, store } = fresh();
+  const noon = +new Date(2026, 11, 2, 12);
+  const due = noon + 7200000;
+  const snoozeAt = noon + 300000;
+  const snoozeKey = JSON.stringify(["deadline", task.id, task.character, due, snoozeAt]);
+  await storage.setItem(KEY, JSON.stringify({ ...emptyData(), tasks: [{
+    ...task, createdAt: noon, due, called: true, notification: "old-snooze", snoozeAt,
+  }], callHistory: [{ key: snoozeKey, at: snoozeAt }] }));
+  await store.hydrate();
+  const saved = store.snapshot();
+  expect(saved.tasks[0].snooze?.notification).toBe("old-snooze");
+  expect(saved.tasks[0].notification).toBeUndefined();
+  const { plannedCalls } = require("../src/domain/callPolicy") as typeof import("../src/domain/callPolicy");
+  expect(plannedCalls(saved, snoozeAt).map(c => [c.kind, c.at])).toEqual([["deadline", due - 600000]]);
+});
+
+test("재시작해도 체험 종료 시각과 실제 할 일의 2분 세션이 보존된다", async () => {
+  const { storage, store } = fresh();
+  const saved = { ...emptyData(), trial: { character: "mom", end: 120001 },
+    tasks: [task], sessions: [{ ...session, minutes: 2 }] };
+  await storage.setItem(KEY, JSON.stringify(saved));
+  await store.hydrate();
+  expect(store.snapshot()).toEqual(saved);
 });

@@ -125,7 +125,8 @@ export default function Settings() {
       <Title>설정</Title>
       <Card>
         <SectionTitle>알림</SectionTitle>
-        <Toggle label="알림 받기" value={data.settings.enabled} disabled={busy} onChange={enable} />
+        <Toggle label="기기 알림 받기" value={data.settings.enabled} disabled={busy} onChange={enable} />
+        <Label>기기 알림을 꺼도 홈에서 직접 전화를 걸 수 있어요.</Label>
         <Label>방해 금지 시간</Label>
         <View style={row}>
           <Button secondary title={`시작 ${clock(data.settings.quietStart)}`} disabled={busy} onPress={() => editTime("quietStart")} />

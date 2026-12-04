@@ -1,10 +1,11 @@
 import { useState } from "react";
-import { router } from "expo-router";
+import { Redirect, router } from "expo-router";
 import { Pressable, StyleSheet, Text, View } from "react-native";
 import { characterInfo } from "../src/content/characters";
 import { CharacterAvatar } from "../src/features/CharacterAvatar";
-import { Button, Label, Page, Title, accent, ink } from "../src/features/ui";
-import { useData } from "../src/services/store";
+import { Button, Label, Page, Title, accent, failure, ink } from "../src/features/ui";
+import { leaveTrial } from "../src/domain/trial";
+import { update, useData } from "../src/services/store";
 
 const choices = ["mom", "professor", "boss"] as const;
 
@@ -12,11 +13,14 @@ export default function Onboarding() {
   const data = useData();
   const [character, setCharacter] = useState<(typeof choices)[number]>("mom");
 
+  if (data.onboarded) return <Redirect href="/home" />;
+  if (data.trial) return <Redirect href="/trial" />;
+
   return (
     <Page>
       <Label>제발좀해</Label>
       <Title>마감 전에 누가 전화해 줄까요?</Title>
-      <Label>캐릭터를 고르고 마감 10분 전 전화를 미리 받아 보세요.</Label>
+      <Label>앱 안에서 캐릭터 전화를 받고 2분만 시작해 보세요. 첫 체험에는 알림 권한이나 사진이 필요 없어요.</Label>
       {choices.map((id) => {
         const info = characterInfo(data, id);
         const selected = id === character;
@@ -42,6 +46,7 @@ export default function Onboarding() {
         title="지금 전화 받아보기"
         onPress={() => router.push({ pathname: "/call", params: { character } })}
       />
+      <Button secondary title="체험 건너뛰기" onPress={() => void update(leaveTrial).catch(failure)} />
     </Page>
   );
 }

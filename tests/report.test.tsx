@@ -9,11 +9,12 @@ jest.mock(
   () => require("react-native-safe-area-context/jest/mock").default,
 );
 jest.mock("expo-router", () => ({
-  useLocalSearchParams: () => ({ taskId: "b" }),
+  useLocalSearchParams: () => ({ taskId: "b", view: mockView }),
   router: { dismissTo: jest.fn(), push: jest.fn() },
 }));
 
 jest.mock("@react-native-async-storage/async-storage", () => ({}));
+let mockView: string | undefined;
 let mockData: Data;
 jest.mock("../src/services/store", () => ({
   useData: () => mockData,
@@ -21,6 +22,7 @@ jest.mock("../src/services/store", () => ({
 
 const now = Date.now();
 beforeEach(() => {
+  mockView = undefined;
   mockData = {
     ...emptyData(),
     onboarded: true,
@@ -96,4 +98,16 @@ test("집계할 마감이 없으면 달성률 대신 '집계 전'으로 표시�
   render(<Report />);
   expect(screen.getByText(/집계 전/)).toBeTruthy();
   expect(screen.queryByText(/한줄평/)).toBeNull();
+});
+
+test("오늘 해낸 일은 첫 체험 도장과 오늘 완료한 실제 일만 보여 준다", () => {
+  mockView = "today";
+  mockData.trial = { character: "mom", end: now, completedAt: now };
+  mockData.tasks[0].completion!.at = now;
+  mockData.tasks.push({ ...mockData.tasks[0], id: "old", title: "어제 한 일",
+    completion: { at: now - 86400000, proof: { kind: "hold" } } });
+  render(<Report />);
+  expect(screen.getByText("첫 체험 · 2분 완료 도장")).toBeTruthy();
+  expect(screen.getByText("오타 난 일")).toBeTruthy();
+  expect(screen.queryByText("어제 한 일")).toBeNull();
 });

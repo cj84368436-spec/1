@@ -20,7 +20,7 @@ import { characterInfo } from "../../src/content/characters";
 import { CharacterAvatar } from "../../src/features/CharacterAvatar";
 import { syncCallSchedule } from "../../src/services/callSchedule";
 import { useScreenAwake } from "../../src/services/awake";
-async function startFocus(taskId: string, minutes: 15 | 25 | 50) {
+async function startFocus(taskId: string, minutes: 2 | 15 | 25 | 50) {
   const start = Date.now();
   const end = start + minutes * 60000;
   const sessionId = randomUUID();
@@ -64,12 +64,12 @@ export default function Focus() {
     .reverse()
     .find((s) => s.taskId === task?.id && s.status !== "cancelled");
   useEffect(() => {
-    if (start !== "1" || !task || task.completion || attempted.current === task.id) return;
+    if ((start !== "1" && start !== "quick") || !task || task.completion || attempted.current === task.id) return;
     attempted.current = task.id;
     if (running && running.taskId !== task.id) {
       router.replace("/focus/" + running.taskId);
     } else if (!session) {
-      void startFocus(task.id, 25).catch(failure);
+      void startFocus(task.id, start === "quick" ? 2 : 25).catch(failure);
     }
   }, [start, task, running, session]);
   if (!task) return <Missing />;

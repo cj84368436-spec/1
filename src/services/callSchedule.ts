@@ -1,13 +1,15 @@
-import { callsEnabled, CallOccurrence, occurrences, plannedCalls, quietAt } from "../domain/callPolicy";
+import { automaticCallsEnabled, CallOccurrence, deadlineCallAt, occurrences, plannedCalls, quietAt } from "../domain/callPolicy";
 import { markTickDone } from "../domain/loans";
 import { Data } from "../domain/types";
 import { cancel, focusDone, loanInterest, nativePermissionGranted, pendingNotifications, remind } from "./notifications";
 import { snapshot, update } from "./store";
 
 function finish(data: Data, call: CallOccurrence, at: number): Data {
-  const next = call.loan && call.tick
-    ? markTickDone(data, call.loan.id, call.tick.id, at)
-    : { ...data, tasks: data.tasks.map(t => t.id === call.task.id ? { ...t, called: true } : t) };
+  let next = data;
+  if (call.loan && call.tick) next = markTickDone(data, call.loan.id, call.tick.id, at);
+  else if (call.kind === "deadline") {
+    next = { ...data, tasks: data.tasks.map(t => t.id === call.task.id ? { ...t, called: true } : t) };
+  }
   const cutoff = new Date(at);
   cutoff.setDate(cutoff.getDate() - 2);
   return { ...next, callHistory: [
@@ -22,7 +24,9 @@ export async function accountBackgroundCalls(since: number, now: number) {
     let next = data;
     for (const c of occurrences(data)) {
       if (c.at < since || c.at > now || data.callHistory.some(h => h.key === c.key)) continue;
-      if (c.tick ? !c.tick.notification || c.tick.doneAt : !c.task.notification || c.task.called) continue;
+      const reserved = c.kind === "snooze" ? c.task.snooze?.notification
+        : c.tick ? !c.tick.doneAt && c.tick.notification : !c.task.called && c.task.notification;
+      if (!reserved) continue;
       next = finish(next, c, c.at);
     }
     return next;
@@ -49,10 +53,17 @@ export async function claimNotification(
     const c = occurrences(data).find(item => {
       if (item.task.id !== taskId || (item.tick ? "loan" : "deadline") !== payload.kind) return false;
       if (typeof payload.occurrence === "string") return item.key === payload.occurrence;
-      return (item.tick ? item.tick.notification : item.task.notification) === identifier;
+      return (item.kind === "snooze" ? item.task.snooze?.notification : item.tick ? item.tick.notification : item.task.notification) === identifier;
     });
-    if (!c || c.at > now || c.expires < now || !callsEnabled(data, c.task) || quietAt(data.settings, now)) return data;
-    if (data.callHistory.some(h => h.key === c.key)) {
+    if (!c || c.at > now || !automaticCallsEnabled(data, c.task) || quietAt(data.settings, now)) return data;
+    // 임박 알림이 마감 직전에 도착해도 이미 전달된 알림은 눌러서 열 수 있다.
+    const delivered = data.callHistory.some(h => h.key === c.key);
+    if (c.expires < now) {
+      if (c.kind !== "deadline" || (!delivered && identifier !== c.task.notification)) return data;
+      allowed = true;
+      return delivered ? data : finish(data, c, c.at);
+    }
+    if (delivered) {
       allowed = true;
       return data;
     }
@@ -71,35 +82,41 @@ interface Reservation {
 }
 
 function reservations(data: Data, now: number) {
-  const result: Reservation[] = plannedCalls(data, now).filter(c => c.at > now).map(c => ({
+  if (!data.settings.enabled) return [];
+  const result: Reservation[] = plannedCalls(data, now).filter(c => c.at > now || (c.kind === "deadline" && c.expires > now)).map(c => ({
     key: c.key, taskId: c.task.id, title: c.tick ? undefined : c.task.title,
-    schedule: () => c.loan && c.tick ? loanInterest(data, c.task, c.loan, c.tick, c.key) : remind(data, c.task, c.key),
+    schedule: () => c.loan && c.tick ? loanInterest(data, c.task, c.loan, c.tick, c.key) : remind(data, c.task, c.key, c.kind === "snooze"),
   }));
-  if (data.settings.enabled) {
-    for (const s of data.sessions) {
-      if (s.status !== "running" || s.end <= now) continue;
-      const task = data.tasks.find(t => t.id === s.taskId && !t.completion);
-      if (task) result.push({
-        key: "focus:" + s.id, taskId: task.id, title: task.title,
-        schedule: () => focusDone(data, task, s.end, s.id),
-      });
-    }
+  for (const s of data.sessions) {
+    if (s.status !== "running" || s.end <= now) continue;
+    const task = data.tasks.find(t => t.id === s.taskId && !t.completion);
+    if (task) result.push({
+      key: "focus:" + s.id, taskId: task.id, title: task.title,
+      schedule: () => focusDone(data, task, s.end, s.id),
+    });
   }
   return result;
 }
 
 function withNativeIds(data: Data, ids: Map<string, string>): Data {
   const taskIds = new Map<string, string>();
+  const snoozeIds = new Map<string, string>();
   const tickIds = new Map<string, string>();
   for (const c of occurrences(data)) {
     const id = ids.get(c.key);
     if (!id) continue;
     if (c.loan && c.tick) tickIds.set(c.key, id);
+    else if (c.kind === "snooze") snoozeIds.set(c.task.id, id);
     else taskIds.set(c.task.id, id);
   }
   const apply = <T extends { notification?: string }>(item: T, id?: string) =>
     item.notification === id ? item : { ...item, notification: id };
-  const tasks = data.tasks.map(t => apply(t, taskIds.get(t.id)));
+  const tasks = data.tasks.map(t => {
+    const task = apply(t, taskIds.get(t.id));
+    const snoozeNotification = snoozeIds.get(t.id);
+    return !task.snooze || task.snooze.notification === snoozeNotification ? task
+      : { ...task, snooze: { ...task.snooze, notification: snoozeNotification } };
+  });
   const sessions = data.sessions.map(s => apply(s, ids.get("focus:" + s.id)));
   const loans = data.loans.map(l => {
     const ticks = l.ticks.map(t => apply(t, tickIds.get(JSON.stringify(["loan", l.id, t.id]))));
@@ -162,11 +179,11 @@ export async function snoozeCall(taskId: string): Promise<boolean> {
   let saved = false;
   await update(data => {
     const task = data.tasks.find(t => t.id === taskId);
-    if (!task || !callsEnabled(data, task)) return data;
+    if (!task || !automaticCallsEnabled(data, task)) return data;
     const now = Date.now();
     const next = { ...data, tasks: data.tasks.map(t => t === task
-      ? { ...t, called: false, snoozeAt: now + 300000 } : t) };
-    saved = plannedCalls(next, now).some(c => !c.tick && c.task.id === taskId);
+      ? { ...t, called: t.called || deadlineCallAt(t) <= now, snooze: { at: now + 300000 } } : t) };
+    saved = plannedCalls(next, now).some(c => c.kind === "snooze" && c.task.id === taskId);
     return saved ? next : data;
   });
   if (saved) await syncCallSchedule();

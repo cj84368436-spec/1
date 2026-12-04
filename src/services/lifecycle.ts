@@ -14,7 +14,7 @@ import { buildWidget, writeWidget } from "./widget";
 import { failure } from "../features/ui";
 
 /** 자동 전화가 화면을 가로채면 안 되는 곳. */
-const blockedExact = ["/", "/onboarding", "/call", "/settings"];
+const blockedExact = ["/", "/onboarding", "/trial", "/call", "/settings"];
 const blockedPrefix = [
   "/call/",
   "/focus/",
@@ -74,7 +74,7 @@ export function useLifecycle(banner: (message: string) => void) {
         const pending = snapshot().sessions.find((s) => s.warn);
         if (pending) {
           const task = snapshot().tasks.find((t) => t.id === pending.taskId);
-          if (task && snapshot().settings.enabled)
+          if (task)
             banner(
               line(
                 task.character,
@@ -190,16 +190,7 @@ export function useLifecycle(banner: (message: string) => void) {
             }),
           )
           .catch(failure);
-      } else if (kind === "deadline") {
-        void update((d) => ({
-          ...d,
-          tasks: d.tasks.map((t) =>
-            t.id === task.id ? { ...t, called: true } : t,
-          ),
-        }))
-          .then(() => router.push("/call/" + task.id))
-          .catch(failure);
-      } else if (kind === "loan") {
+      } else if (kind === "deadline" || kind === "loan") {
         router.push("/call/" + task.id);
       } else if (kind === "focus" || kind === "focusDone")
         router.push("/focus/" + task.id);

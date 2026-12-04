@@ -7,7 +7,6 @@ import {
   categories, Category, CharacterId, isPresetCharacter, presetCharacters, Repeat,
 } from "../../src/domain/types";
 import { characterInfo } from "../../src/content/characters";
-import { line } from "../../src/content/select";
 import { ownsCharacter } from "../../src/domain/entitlements";
 import { Button, Card, Label, Missing, Page, Title, failure, row, useClock } from "../../src/features/ui";
 import { permission } from "../../src/services/notifications";
@@ -30,9 +29,9 @@ function localHour(now: number, daysAhead: number, hour: number) {
 
 function askForCalls() {
   return new Promise<boolean>((resolve) =>
-    Alert.alert("마감 10분 전에 캐릭터가 전화해요. 알림을 켜둘까요?", undefined, [
-      { text: "알림 없이 저장", onPress: () => resolve(false) },
-      { text: "알림 켜기", onPress: () => resolve(true) },
+    Alert.alert("마감 10분 전에 기기 알림을 받을까요?", "잠금화면의 마감 알림을 누르면 앱에서 캐릭터 전화가 열려요. 기기 알림을 꺼도 홈에서 직접 전화를 걸 수 있어요.", [
+      { text: "기기 알림 없이 저장", onPress: () => resolve(false) },
+      { text: "기기 알림 받기", onPress: () => resolve(true) },
     ], { cancelable: false }),
   );
 }
@@ -103,7 +102,7 @@ export default function NewTask() {
           const edited = {
             ...current,
             ...fields,
-            ...(scheduleChanged ? { called: false, snoozeAt: undefined } : {}),
+            ...(scheduleChanged ? { called: false, snooze: undefined, deadlineChangedAt: at } : {}),
           };
           return { ...d, tasks: d.tasks.map((t) => t.id === id ? edited : t) };
         }
@@ -118,7 +117,7 @@ export default function NewTask() {
       const syncFailed = await syncCallSchedule().then(() => false, () => true);
       router.replace("/home");
       if (denied) {
-        Alert.alert("기기 알림이 꺼져 있어요", "할 일은 저장했어요. 기기 설정에서 알림을 허용한 뒤 앱의 알림 설정에서 전화를 켤 수 있어요.", [
+        Alert.alert("기기 알림이 꺼져 있어요", "할 일은 저장했어요. 홈의 ‘지금 채찍질’은 바로 쓸 수 있어요. 기기 알림은 설정에서 켤 수 있어요.", [
           { text: "닫기" },
           { text: "기기 설정 열기", onPress: () => void Linking.openSettings().catch(failure) },
         ]);
@@ -217,9 +216,10 @@ export default function NewTask() {
                 secondary={id !== character}
                 onPress={() => {
                   if (owned) return setCharacter(id);
-                  Alert.alert(info.name + "은 아직 잠겨 있어요",
-                    '"' + line(info.tone, "urgent", 0) + '"\n\nPro 구독 또는 단건 팩으로 열 수 있어요.',
-                    [{ text: "닫기", style: "cancel" }, { text: "스토어", onPress: () => router.push("/store") }]);
+                  if (isPresetCharacter(id)) router.push({
+                    pathname: "/characters/sample", params: { character: id },
+                  });
+                  else Alert.alert("나만의 캐릭터", "Pro 구독 중에 배정할 수 있어요.");
                 }}
               />
             </View>

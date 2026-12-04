@@ -1,8 +1,7 @@
-import { useEffect, useRef, useState } from "react";
+import { useRef, useState } from "react";
 import { router } from "expo-router";
 import { characterInfo } from "../../src/content/characters";
 import { line } from "../../src/content/select";
-import { shouldCall } from "../../src/domain/rules";
 import { recordEvent } from "../../src/domain/state";
 import { IncomingCall } from "../../src/features/IncomingCall";
 import { failure, goBack, Missing, useBanner, useTask } from "../../src/features/ui";
@@ -15,16 +14,6 @@ export default function Call() {
   const banner = useBanner();
   const snoozing = useRef(false);
   const [busy, setBusy] = useState(false);
-
-  useEffect(() => {
-    if (!task || !shouldCall(task, Date.now())) return;
-    void update((d) => ({
-      ...d,
-      tasks: d.tasks.map((t) =>
-        t.id === task.id && shouldCall(t, Date.now()) ? { ...t, called: true } : t,
-      ),
-    })).catch(failure);
-  }, [task]);
 
   if (!task || task.completion) return <Missing />;
   const info = characterInfo(data, task.character);

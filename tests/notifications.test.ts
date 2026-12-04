@@ -49,7 +49,7 @@ test("집중 타이머는 끝나는 시각에 종료 알림을 예약한다", as
   });
 });
 
-test("마감 전화는 마감 10분 전에 예약하고, 이미 10분 안이면 예약하지 않는다", async () => {
+test("마감 전화는 마감 10분 전에 예약하고, 10분 이내에 등록하면 5초 뒤 재촉한다", async () => {
   await remind(data, task);
   expect(N.scheduleNotificationAsync).toHaveBeenLastCalledWith(
     expect.objectContaining({
@@ -62,7 +62,11 @@ test("마감 전화는 마감 10분 전에 예약하고, 이미 10분 안이면 
     }),
   );
   N.scheduleNotificationAsync.mockClear();
-  await remind(data, { ...task, due: Date.now() + 60000 });
+  const createdAt = Date.now();
+  await remind(data, { ...task, due: createdAt + 60000, createdAt });
+  expect(N.scheduleNotificationAsync.mock.lastCall?.[0].trigger.date).toEqual(new Date(createdAt + 5000));
+  N.scheduleNotificationAsync.mockClear();
+  await remind(data, { ...task, due: createdAt - 1000 });
   expect(N.scheduleNotificationAsync).not.toHaveBeenCalled();
 });
 

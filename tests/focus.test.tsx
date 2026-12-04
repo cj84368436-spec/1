@@ -108,12 +108,12 @@ test("집중을 중단하면 세션을 취소하고 남은 종료 알림도 지�
   expect(cancel).toHaveBeenCalledWith("notification-1");
 });
 
-test("전화에서 오면 추가 탭 없이 25분 집중을 시작하고 같은 타이머로 복귀한다", async () => {
-  mockStart = "1";
+test.each([["1", 25], ["quick", 2]] as const)("바로 시작(%s)은 %i분을 시작하고 재진입해도 중복 생성하지 않는다", async (start, minutes) => {
+  mockStart = start;
   const first = render(<Focus />);
   await act(async () => {});
   expect(mockData.sessions).toHaveLength(1);
-  expect(mockData.sessions[0].minutes).toBe(25);
+  expect(mockData.sessions[0].minutes).toBe(minutes);
   first.unmount();
   render(<Focus />);
   await act(async () => {});

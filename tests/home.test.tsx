@@ -158,3 +158,36 @@ test("가출한 캐릭터는 홈에 빈자리 카드로 남고 복귀 미션으�
   expect(screen.getByText("지도교수님 · 자리 비움")).toBeTruthy();
   expect(screen.queryByLabelText("지도교수님 다른 잔소리 듣기")).toBeNull();
 });
+
+test("기기 알림과 할 일 자동 전화가 꺼져도 직접 전화할 수 있다", () => {
+  mockData.settings.enabled = false;
+  mockData.tasks[0].callsMuted = true;
+  render(<Home />);
+  const push = require("expo-router").router.push;
+  fireEvent.press(screen.getByLabelText("서론 쓰기 더보기"));
+  fireEvent.press(screen.getByText("지금 채찍질"));
+  expect(push).toHaveBeenLastCalledWith("/call/a");
+});
+
+test("지금 할 일 하나만 먼저 보여 주고 2분 시작을 연결한다", () => {
+  mockData.tasks.push({ ...mockData.tasks[0], id: "next", title: "다음 할 일", due: now + 7200000 });
+  render(<Home />);
+  expect(screen.queryByText("다음 할 일")).toBeNull();
+  fireEvent.press(screen.getByText("2분 시작"));
+  expect(require("expo-router").router.push).toHaveBeenLastCalledWith({
+    pathname: "/focus/[taskId]", params: { taskId: "a", start: "quick" },
+  });
+  fireEvent.press(screen.getByText("다른 할 일 1건 보기"));
+  expect(screen.getByText("다음 할 일")).toBeTruthy();
+});
+
+test("다른 마감이 먼저여도 진행 중인 집중을 첫 카드에서 이어간다", () => {
+  mockData.tasks.push({ ...mockData.tasks[0], id: "next", title: "진행 중인 일", due: now + 7200000 });
+  mockData.sessions.push({ id: "s", taskId: "next", minutes: 2, end: now + 90000,
+    start: now - 30000, exits: 0, warn: false, status: "running" });
+  render(<Home />);
+  expect(screen.queryByText("2분 시작")).toBeNull();
+  expect(screen.getByText("진행 중인 일")).toBeTruthy();
+  fireEvent.press(screen.getByText("집중 이어서"));
+  expect(require("expo-router").router.push).toHaveBeenLastCalledWith("/focus/next");
+});

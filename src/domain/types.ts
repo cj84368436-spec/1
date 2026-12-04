@@ -50,7 +50,8 @@ export interface Task {
   seriesId?: string;
   previousOccurrenceId?: string;
   callsMuted?: boolean;
-  snoozeAt?: number;
+  snooze?: { at: number; notification?: string };
+  deadlineChangedAt?: number;
   id: string;
   title: string;
   category: Category;
@@ -64,7 +65,7 @@ export interface Task {
   deferredUntil?: number;
 }
 
-export const sessionMinutes = [15, 25, 50] as const;
+export const sessionMinutes = [2, 15, 25, 50] as const;
 export type SessionMinutes = (typeof sessionMinutes)[number];
 export const sessionStatuses = ["running", "finished", "cancelled"] as const;
 export type SessionStatus = (typeof sessionStatuses)[number];
@@ -240,12 +241,15 @@ export interface DataV1 {
   sessions: Session[];
 }
 
+export type TrialCharacter = "mom" | "professor" | "boss";
+
 /** Phase 2 저장 형식(`jebal:v2`). */
 export interface AppDataV2 {
   version: 2;
   callHistory: { key: string; at: number }[];
   settings: NotificationSettings;
   firstRewardSeen?: boolean;
+  trial?: { character: TrialCharacter; end: number; completedAt?: number };
   onboarded: boolean;
   tasks: Task[];
   sessions: Session[];

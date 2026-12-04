@@ -31,7 +31,7 @@ test("알림과 할 일별 음소거, 일일 한도를 설정하고 예약을 �
   render(<Settings />);
   expect(screen.getByText("시작 23:00")).toBeTruthy();
   expect(screen.getByText("종료 07:00")).toBeTruthy();
-  await act(async () => { fireEvent(screen.getByLabelText("알림 받기"), "valueChange", true); });
+  await act(async () => { fireEvent(screen.getByLabelText("기기 알림 받기"), "valueChange", true); });
   expect(snapshot().settings).toMatchObject({ enabled: true, prompted: true });
   await act(async () => { fireEvent.press(screen.getByText("5회")); });
   expect(snapshot().settings.dailyLimit).toBe(5);
@@ -45,7 +45,7 @@ test("알림과 할 일별 음소거, 일일 한도를 설정하고 예약을 �
 test("기기 알림을 거절하면 실제 스위치가 꺼져 있고 설정으로 이동할 수 있다", async () => {
   mockPermission.mockResolvedValue(false);
   render(<Settings />);
-  await act(async () => { fireEvent(screen.getByLabelText("알림 받기"), "valueChange", true); });
+  await act(async () => { fireEvent(screen.getByLabelText("기기 알림 받기"), "valueChange", true); });
   expect(snapshot().settings).toMatchObject({ enabled: false, prompted: true });
   expect(Alert.alert).toHaveBeenCalledWith("기기 알림 권한이 필요해요", expect.any(String), expect.any(Array));
 });

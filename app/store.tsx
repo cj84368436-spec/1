@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { Alert, Linking, Platform, Text, View } from "react-native";
-import { router } from "expo-router";
+import { router, useLocalSearchParams } from "expo-router";
 import { useData, update } from "../src/services/store";
 import {
   CatalogProduct,
@@ -31,6 +31,8 @@ import {
 } from "../src/features/ui";
 
 export default function Store() {
+  const params = useLocalSearchParams<{ pack?: string }>();
+  const selectedPack = characterPacks.find(p => p.character === params.pack);
   const data = useData(),
     now = useClock(),
     [mode, setMode] = useState<StoreMode>("unavailable"),
@@ -138,7 +140,7 @@ export default function Store() {
   return (
     <Page>
       <Label>제발좀해</Label>
-      <Title>스토어</Title>
+      <Title>{selectedPack?.title ?? "스토어"}</Title>
       <Card>
         <Label>{storeCopy.freeNote}</Label>
         <Label>
@@ -162,8 +164,8 @@ export default function Store() {
         )}
       </Card>
 
-      <Card tone="#E8E4F5">
-        <Label>{proCopy.title}</Label>
+      {!selectedPack && <Card tone="#E8E4F5">
+        <Label>{proCopy.title} · 구독 중 사용</Label>
         {proCopy.benefits.map((benefit) => (
           <Label key={benefit}>· {benefit}</Label>
         ))}
@@ -184,14 +186,13 @@ export default function Store() {
           구독은 스토어 계정에 청구되고, 현재 기간이 끝나기 24시간 전에 해지하지
           않으면 자동 갱신돼요.
         </Label>
-      </Card>
+      </Card>}
 
       <Card>
-        <Label>캐릭터 팩 · 한 번 사면 계속</Label>
-        {characterPacks.map((pack) => {
-          const owned =
-            data.entitlements.packs.includes(pack.character) ||
-            hasPro(data.entitlements, now);
+        <Label>캐릭터 단건 팩 · 영구 소장</Label>
+        {(selectedPack ? [selectedPack] : characterPacks).map((pack) => {
+          const permanent = data.entitlements.packs.includes(pack.character);
+          const status = permanent ? "영구 소장 중" : pro ? "구독 중 사용" : "단건 팩";
           const info = characterInfo(data, pack.character);
           return (
             <View
@@ -201,15 +202,16 @@ export default function Store() {
               <CharacterAvatar info={info} stage="calm" size={44} />
               <View style={{ flex: 1, gap: 4 }}>
                 <Text style={{ fontSize: 17, fontWeight: "700" }}>
-                  {pack.title} · {owned ? "보유" : price(pack.productId)}
+                  {pack.title} · {status}
                 </Text>
                 <Label>{pack.tagline}</Label>
               </View>
               <Button
                 secondary
-                title={owned ? "보유" : "구매"}
-                disabled={owned || !available(pack.productId)}
-                onPress={() => void buy(pack.productId)}
+                title={permanent ? "영구 소장 중" : selectedPack ? "영구 소장 · " + price(pack.productId) : "샘플 듣기"}
+                disabled={permanent || (Boolean(selectedPack) && !available(pack.productId))}
+                onPress={() => selectedPack ? void buy(pack.productId)
+                  : router.push({ pathname: "/characters/sample", params: { character: pack.character } })}
               />
             </View>
           );
