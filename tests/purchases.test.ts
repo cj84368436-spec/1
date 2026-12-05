@@ -54,3 +54,48 @@ test("아무 권한도 없으면 빈 캐시가 된다", () => {
 test("상품 목록은 스토어 가격을 모를 때도 결제 전 구조를 보여 준다", () => {
   expect(fallbackCatalog().every((p) => p.priceLabel === "스토어 가격")).toBe(true);
 });
+
+test("앱 시작·복귀 조회와 리스너로 권한을 갱신하고 이전 응답과 구독 해제 뒤 이벤트를 무시한다", async () => {
+  const { AppState } = require("react-native") as typeof import("react-native");
+  const { watchCustomerInfo } = require("../src/services/purchases") as typeof import("../src/services/purchases");
+  let resolveInitial!: (info: unknown) => void;
+  let listener!: (info: unknown) => void;
+  const active = { entitlements: { active: { pro: { expirationDate: "2027-01-02Z" }, pack_ex: {} } } };
+  const expired = { entitlements: { active: { pack_ex: {} } } };
+  const purchases = {
+    configure: jest.fn(),
+    getCustomerInfo: jest.fn().mockReturnValueOnce(new Promise(resolve => { resolveInitial = resolve; }))
+      .mockResolvedValueOnce(expired).mockRejectedValueOnce(Error("offline")),
+    addCustomerInfoUpdateListener: jest.fn(cb => { listener = cb; }),
+    removeCustomerInfoUpdateListener: jest.fn(),
+  };
+  jest.doMock("react-native-purchases", () => purchases);
+  process.env.EXPO_PUBLIC_REVENUECAT_API_KEY = "test";
+  const sub = jest.spyOn(AppState, "addEventListener").mockReturnValue({ remove: jest.fn() } as never);
+  const change = jest.fn();
+  const stop = watchCustomerInfo(change);
+  try {
+    await Promise.resolve();
+    listener(active);
+    expect(change).toHaveBeenLastCalledWith(entitlementsFrom(active));
+    resolveInitial(expired);
+    await Promise.resolve();
+    expect(change).toHaveBeenCalledTimes(1);
+    const resume = sub.mock.calls[0][1];
+    resume("active");
+    await Promise.resolve();
+    expect(change).toHaveBeenLastCalledWith(entitlementsFrom(expired));
+    resume("active");
+    await Promise.resolve();
+    expect(change).toHaveBeenCalledTimes(2);
+    listener({ entitlements: { active: {} } });
+    expect(change).toHaveBeenLastCalledWith({ pro: false, packs: [] });
+  } finally {
+    stop();
+    sub.mockRestore();
+    delete process.env.EXPO_PUBLIC_REVENUECAT_API_KEY;
+  }
+  listener(active);
+  expect(change).toHaveBeenCalledTimes(3);
+  expect(purchases.removeCustomerInfoUpdateListener).toHaveBeenCalledWith(listener);
+});

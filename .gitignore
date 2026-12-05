@@ -1,3 +1,7 @@
 node_modules/
 .expo/
 dist/
+
+/ios/
+/android/
+/native-widgets/ios/*/generated.entitlements

@@ -12,6 +12,24 @@ npx expo export --platform ios
 npx expo export --platform android
 ```
 
+## EAS 빌드와 앱 이미지
+
+| 프로필 | 용도 |
+|---|---|
+| `development` | 개발 클라이언트를 포함한 내부 배포 |
+| `preview` | 내부 테스트용 iOS 앱과 설치형 Android APK |
+| `production` | 스토어 제출용 iOS 앱과 Android App Bundle |
+
+예를 들어 `eas build --profile preview --platform android`로 내부 테스트 빌드를 만든다. 첫 빌드 전에 EAS 프로젝트를 연결하고 빌드할 플랫폼의 서명 자격 증명을 설정한다. iOS 앱과 확장의 App Group 설정은 [네이티브 위젯 문서](native-widgets/README.md)를 참고한다.
+
+아래 파일은 빌드 검증용 체크 표시 PNG다. 출시용 이미지를 같은 경로에 교체하면 설정을 그대로 사용할 수 있다.
+
+| 파일 | 교체 기준 |
+|---|---|
+| `assets/icon.png` | 1024×1024, 불투명한 앱 아이콘 |
+| `assets/adaptive-icon.png` | 1024×1024, 투명 배경의 Android 전경. 주요 도형은 중앙 안전 영역에 배치 |
+| `assets/splash-icon.png` | 투명 배경 스플래시 로고. 배경색과 표시 폭은 `app.json`의 `expo-splash-screen` 설정에서 조정 |
+
 ## 폴더
 
 | 경로 | 역할 |
@@ -22,7 +40,7 @@ npx expo export --platform android
 | `src/content/` | 대사·미션·주간 한줄평·상품 문구 (화면과 분리) |
 | `src/services/` | 저장소, 알림, 수명주기, 위젯 스냅샷, RevenueCat, PNG 저장·공유 |
 | `modules/widget-bridge/` | 위젯 스냅샷을 네이티브 저장소로 넘기는 로컬 Expo 모듈 |
-| `native-widgets/` | iOS WidgetKit·Android AppWidget 소스 (config plugin이 prebuild 뒤 복사) |
+| `native-widgets/` | iOS WidgetKit·Android AppWidget 소스 및 prebuild 설정 |
 | `docs/` | 이용약관·개인정보처리방침 |
 
 ## 저장 형식
@@ -33,9 +51,9 @@ npx expo export --platform android
 
 ## 출시 전 남은 설정
 
-1. **RevenueCat**: `EXPO_PUBLIC_REVENUECAT_API_KEY`를 넣고, 스토어 콘솔에 아래 상품을 같은 ID로 등록한다.
+1. **RevenueCat** 환경에 iOS용 공개 SDK 키 `EXPO_PUBLIC_REVENUECAT_IOS_KEY`와 Android용 `EXPO_PUBLIC_REVENUECAT_ANDROID_KEY`를 설정한다. 단일 플랫폼의 기존 `EXPO_PUBLIC_REVENUECAT_API_KEY`도 지원한다. 스토어 콘솔에 아래 상품을 등록한다.
    - 구독: `jebal_pro_monthly`, `jebal_pro_yearly` → entitlement `pro`
    - 단건: `jebal_pack_boss`, `jebal_pack_coach`, `jebal_pack_roommate`, `jebal_pack_ex` → 각 `pack_*` entitlement
-2. **위젯**: `npx expo prebuild` 뒤 Xcode에서 Widget Extension 타깃을 한 번 추가한다(`native-widgets/README.md`).
+2. **위젯**은 prebuild 때 자동으로 포함된다. 서명된 내부 테스트 빌드에서 위젯 추가·갱신·딥링크를 확인한다.
 3. **약관·방침**: `src/content/store.ts`의 `legalLinks`를 배포 도메인 주소로 바꾼다.
 4. **알림 권한 문구·아이콘**: 스토어 제출용 아이콘·스플래시와 Android 정확한 알람 권한 안내를 확인한다.

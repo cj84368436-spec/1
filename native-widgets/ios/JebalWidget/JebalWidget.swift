@@ -78,7 +78,17 @@ struct JebalWidgetView: View {
     entry.snapshot.debtMinutes > 0 ? " · 딴짓 빚 \(entry.snapshot.debtMinutes)분" : ""
   }
 
-  var body: some View {
+  private var backgroundColor: Color { Color(red: 0.13, green: 0.19, blue: 0.18) }
+
+  @ViewBuilder var body: some View {
+    if #available(iOSApplicationExtension 17.0, *) {
+      content.containerBackground(for: .widget) { backgroundColor }
+    } else {
+      content.background(backgroundColor)
+    }
+  }
+
+  private var content: some View {
     VStack(alignment: .leading, spacing: 6) {
       Text("제발좀해").font(.caption2).foregroundColor(Color(red: 0.61, green: 0.75, blue: 0.68))
       if let name = entry.snapshot.runawayName {
@@ -95,9 +105,7 @@ struct JebalWidgetView: View {
       }
     }
     .widgetURL(URL(string: entry.snapshot.link))
-    .containerBackground(for: .widget) {
-      Color(red: 0.13, green: 0.19, blue: 0.18)
-    }
+
   }
 }
 

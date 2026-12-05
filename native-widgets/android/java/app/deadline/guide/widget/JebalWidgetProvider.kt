@@ -1,5 +1,6 @@
 package app.deadline.guide.widget
 
+import app.deadline.guide.R
 import android.app.PendingIntent
 import android.appwidget.AppWidgetManager
 import android.appwidget.AppWidgetProvider
@@ -15,14 +16,6 @@ import org.json.JSONObject
  */
 class JebalWidgetProvider : AppWidgetProvider() {
   companion object {
-    fun refresh(context: Context) {
-      val manager = AppWidgetManager.getInstance(context)
-      val ids = manager.getAppWidgetIds(
-        android.content.ComponentName(context, JebalWidgetProvider::class.java)
-      )
-      for (id in ids) update(context, manager, id)
-    }
-
     private fun read(context: Context): JSONObject? = try {
       val raw = context.getSharedPreferences("jebal_widget", Context.MODE_PRIVATE)
         .getString("widget", null)

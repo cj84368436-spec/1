@@ -10,7 +10,7 @@ import {
   runningLoan,
   takeLoan,
 } from "../src/domain/loans";
-import { complete } from "../src/domain/rules";
+import { complete, uncomplete } from "../src/domain/rules";
 import { data, loan, NOW, task } from "./fixtures";
 
 const t = task({ id: "a", due: NOW + 3600000 });
@@ -107,4 +107,50 @@ test("interestTicks는 복귀 시각과 5분 간격 두 회차를 만든다", ()
   expect(returnAt).toBe(NOW + 900000);
   expect(ticks[0]).toEqual({ id: "first", at: returnAt });
   expect(ticks[1]).toEqual({ id: "second", at: returnAt + 300000 });
+});
+
+test("완료 취소는 해당 대출의 원래 유예와 남은 이자만 복구한다", () => {
+  const original = takeLoan(data({ tasks: [t] }), "a", NOW, "take");
+  const done = complete(original, "a", { kind: "hold" }, NOW + 1000);
+  const back = uncomplete(done, "a", NOW + 2000);
+  expect(back.tasks[0].completion).toBeUndefined();
+  expect(back.tasks[0].deferredUntil).toBe(original.loans[0].returnAt);
+  expect(back.loans).toEqual(original.loans);
+  expect(back.events).toEqual(original.events);
+  expect(uncomplete(back, "a", NOW + 3000)).toBe(back);
+});
+
+test("이자 하나를 받은 뒤 완료를 취소해도 이미 받은 회차와 상환·취소 이력은 유지된다", () => {
+  const old = loan({ id: "old", closedAt: NOW - 10, closedReason: "repaid" });
+  const cancelled = loan({ id: "cancel", closedAt: NOW - 10, closedReason: "cancelled" });
+  const other = loan({ id: "other", taskId: "b", closedAt: NOW, closedReason: "task_done" });
+  const pending = loan({ id: "current", returnAt: NOW, ticks: [
+    { id: "first", at: NOW, doneAt: NOW }, { id: "second", at: NOW + 300000, notification: "obsolete" },
+  ] });
+  const done = complete(data({ tasks: [t], loans: [old, cancelled, other, pending] }), "a", { kind: "hold" }, NOW);
+  const back = uncomplete(done, "a", NOW + 1);
+  expect(back.tasks[0].deferredUntil).toBeUndefined();
+  expect(back.loans.slice(0, 3)).toEqual([old, cancelled, other]);
+  expect(back.loans[3].ticks[0].doneAt).toBe(NOW);
+  expect(back.loans[3].ticks[1].notification).toBeUndefined();
+  expect(dueTicks(back, NOW + 300000).map(c => c.tick.id)).toEqual(["second"]);
+});
+
+test("완료 뒤 다른 할 일로 빌린 휴식은 취소로 중복되지 않는다", () => {
+  const original = takeLoan(data({ tasks: [t, task({ id: "b" })] }), "a", NOW, "one");
+  const done = complete(original, "a", { kind: "hold" }, NOW + 1000);
+  const again = takeLoan(done, "b", NOW + 2000, "two");
+  const back = uncomplete(again, "a", NOW + 3000);
+  expect(back.loans[0].closedReason).toBe("cancelled");
+  expect(back.tasks[0].deferredUntil).toBeUndefined();
+  expect(runningLoan(back, NOW + 3000)?.taskId).toBe("b");
+});
+
+test("마감과 모든 재촉 기한이 지난 뒤 취소해도 오래된 대출을 다시 열지 않는다", () => {
+  const original = takeLoan(data({ tasks: [t] }), "a", NOW, "take");
+  const done = complete(original, "a", { kind: "hold" }, NOW + 1000);
+  const back = uncomplete(done, "a", t.due + 1);
+  expect(back.tasks[0].deferredUntil).toBeUndefined();
+  expect(back.loans[0].closedReason).toBe("cancelled");
+  expect(dueTicks(back, t.due + 1)).toEqual([]);
 });

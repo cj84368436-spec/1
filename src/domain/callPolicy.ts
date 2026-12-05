@@ -30,6 +30,10 @@ export interface CallOccurrence {
   tick?: LoanTick;
 }
 
+export function loanCallExpires(task: Task, tick: LoanTick) {
+  return Math.max(task.due, tick.at + 600000);
+}
+
 export function occurrences(data: Data): CallOccurrence[] {
   const result: CallOccurrence[] = [];
   for (const task of data.tasks) {
@@ -54,7 +58,7 @@ export function occurrences(data: Data): CallOccurrence[] {
     if (!task) continue;
     for (const tick of loan.ticks) result.push({
       kind: "loan", key: JSON.stringify(["loan", loan.id, tick.id]), at: tick.at,
-      expires: Math.max(task.due, tick.at + 600000), task, loan, tick,
+      expires: loanCallExpires(task, tick), task, loan, tick,
     });
   }
   return result.sort((a, b) => a.at - b.at || a.key.localeCompare(b.key));

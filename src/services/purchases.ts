@@ -1,3 +1,4 @@
+import { AppState, Platform } from "react-native";
 import type { PresetCharacter } from "../domain/types";
 import { characterPacks, entitlementIds, proCopy } from "../content/store";
 
@@ -23,6 +24,8 @@ type PurchasesModule = {
   purchasePackage: (pkg: unknown) => Promise<unknown>;
   restorePurchases: () => Promise<unknown>;
   getCustomerInfo: () => Promise<unknown>;
+  addCustomerInfoUpdateListener: (listener: (info: unknown) => void) => void;
+  removeCustomerInfoUpdateListener: (listener: (info: unknown) => void) => boolean;
   setLogLevel?: (level: unknown) => void;
 };
 
@@ -46,7 +49,9 @@ function sdk(): PurchasesModule | null {
 }
 
 export function apiKey() {
-  return process.env.EXPO_PUBLIC_REVENUECAT_API_KEY || "";
+  const platformKey = Platform.OS === "ios" ? process.env.EXPO_PUBLIC_REVENUECAT_IOS_KEY
+    : process.env.EXPO_PUBLIC_REVENUECAT_ANDROID_KEY;
+  return platformKey || process.env.EXPO_PUBLIC_REVENUECAT_API_KEY || "";
 }
 
 /** 앱 시작 시 1회. 실패해도 예외를 던지지 않는다. */
@@ -146,6 +151,41 @@ export function entitlementsFrom(info: unknown): PurchasedEntitlements {
     pro,
     ...(expires ? { proExpiresAt: Date.parse(expires) } : {}),
     packs,
+  };
+}
+
+/** 저장소 복구가 끝난 뒤 구독한다. 조회 중 리스너가 받은 최신 변경이 우선한다. */
+export function watchCustomerInfo(onUpdate: (value: PurchasedEntitlements) => void) {
+  let live = true;
+  let revision = 0;
+  let unsubscribe: (() => void) | undefined;
+  const receive = (info: unknown) => {
+    if (!live || !(info as { entitlements?: { active?: object } } | null)?.entitlements?.active) return;
+    revision++;
+    onUpdate(entitlementsFrom(info));
+  };
+  void configureStore().then(mode => {
+    if (!live || mode !== "ready") return;
+    const purchases = sdk()!;
+    const refresh = () => {
+      const request = ++revision;
+      void purchases.getCustomerInfo().then(info => {
+        if (request === revision) receive(info);
+      }).catch(() => {}); // 오프라인이면 저장된 권한을 유지한다.
+    };
+    purchases.addCustomerInfoUpdateListener(receive);
+    const sub = AppState.addEventListener("change", state => {
+      if (state === "active") refresh();
+    });
+    unsubscribe = () => {
+      purchases.removeCustomerInfoUpdateListener(receive);
+      sub.remove();
+    };
+    refresh();
+  }).catch(() => {});
+  return () => {
+    live = false;
+    unsubscribe?.();
   };
 }
 

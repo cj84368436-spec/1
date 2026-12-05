@@ -5,7 +5,9 @@ import {
   SafeAreaProvider,
   useSafeAreaInsets,
 } from "react-native-safe-area-context";
-import { hydrate, reset } from "../src/services/store";
+import { cacheEntitlements } from "../src/domain/entitlements";
+import { watchCustomerInfo } from "../src/services/purchases";
+import { hydrate, reset, update } from "../src/services/store";
 import { Banner, Button, Page, Label, NoticeAction } from "../src/features/ui";
 import { useLifecycle } from "../src/services/lifecycle";
 import { setupCategories } from "../src/services/notifications";
@@ -26,6 +28,9 @@ function Routes({ notice: initial }: { notice?: { message: string } }) {
     [],
   );
   useLifecycle(banner);
+  useEffect(() => watchCustomerInfo(info => {
+    void update(data => cacheEntitlements(data, info, Date.now())).catch(() => {});
+  }), []);
   const insets = useSafeAreaInsets();
   useEffect(() => {
     if (notice) {

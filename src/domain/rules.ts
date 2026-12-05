@@ -1,5 +1,6 @@
-import { deadlineCallAt } from "./callPolicy";
+import { deadlineCallAt, loanCallExpires } from "./callPolicy";
 import { gracePeriod } from "./deadlines";
+import { runningLoan } from "./loans";
 import { nextOccurrence } from "./routines";
 import { Data, Proof, Stage, Task } from "./types";
 
@@ -63,16 +64,30 @@ export function complete(
     ),
   };
 }
-/** 완료 취소 — 실수로 완료한 일을 되돌린다. 완료 기록만 지우고 할 일은 남긴다. */
-export function uncomplete(data: Data, id: string): Data {
-  const task = data.tasks.find((t) => t.id === id);
+/** 이번 완료로 닫힌 대출만 기존 복귀 시각·이자 회차로 되돌린다. */
+export function uncomplete(data: Data, id: string, now = Date.now()): Data {
+  const task = data.tasks.find(t => t.id === id);
   if (!task?.completion) return data;
+  const completedAt = task.completion.at;
+  const activeLoan = runningLoan(data, now);
+  let deferredUntil: number | undefined;
+  const loans = data.loans.map(loan => {
+    if (loan.taskId !== id || loan.closedReason !== "task_done" || loan.closedAt !== completedAt) return loan;
+    // 재촉 기한이 모두 지났거나 이후 대출의 휴식 시간과 겹치면 다시 열지 않는다.
+    const outstanding = loan.ticks.some(tick => tick.doneAt === undefined && now <= loanCallExpires(task, tick));
+    if (!outstanding || (activeLoan && loan.returnAt > now))
+      return { ...loan, closedReason: "cancelled" as const };
+    if (loan.returnAt > now) deferredUntil = loan.returnAt;
+    const { closedAt, closedReason, ...reopened } = loan;
+    return { ...reopened, ticks: loan.ticks.map(({ notification, ...tick }) => tick) };
+  });
   return {
     ...data,
-    tasks: data.tasks.map((t) => {
+    loans,
+    tasks: data.tasks.map(t => {
       if (t.id !== id) return t;
-      const { completion: _done, ...rest } = t;
-      return rest;
+      const { completion, ...rest } = t;
+      return { ...rest, deferredUntil };
     }),
   };
 }

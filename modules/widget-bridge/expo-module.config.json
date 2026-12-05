@@ -1,3 +1,5 @@
 {
-  "platforms": ["ios", "android"]
+  "platforms": ["apple", "android"],
+  "apple": { "modules": ["WidgetBridgeModule"] },
+  "android": { "modules": ["app.deadline.guide.widget.WidgetBridgeModule"] }
 }

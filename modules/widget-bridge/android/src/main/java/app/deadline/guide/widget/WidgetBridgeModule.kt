@@ -1,5 +1,8 @@
 package app.deadline.guide.widget
 
+import android.appwidget.AppWidgetManager
+import android.content.ComponentName
+import android.content.Intent
 import android.content.Context
 import expo.modules.kotlin.modules.Module
 import expo.modules.kotlin.modules.ModuleDefinition
@@ -11,6 +14,16 @@ import expo.modules.kotlin.modules.ModuleDefinition
 class WidgetBridgeModule : Module() {
   private val prefs = "jebal_widget"
 
+  private fun refresh(context: Context) {
+    val provider = ComponentName(context.packageName, "app.deadline.guide.widget.JebalWidgetProvider")
+    val ids = AppWidgetManager.getInstance(context).getAppWidgetIds(provider)
+    if (ids.isNotEmpty()) {
+      context.sendBroadcast(Intent(AppWidgetManager.ACTION_APPWIDGET_UPDATE)
+        .setComponent(provider)
+        .putExtra(AppWidgetManager.EXTRA_APPWIDGET_IDS, ids))
+    }
+  }
+
   override fun definition() = ModuleDefinition {
     Name("WidgetBridge")
 
@@ -20,7 +33,7 @@ class WidgetBridgeModule : Module() {
         .edit()
         .putString("widget", json)
         .apply()
-      JebalWidgetProvider.refresh(context)
+      refresh(context)
     }
 
     Function("clear") {
@@ -29,7 +42,7 @@ class WidgetBridgeModule : Module() {
         .edit()
         .remove("widget")
         .apply()
-      JebalWidgetProvider.refresh(context)
+      refresh(context)
     }
   }
 }

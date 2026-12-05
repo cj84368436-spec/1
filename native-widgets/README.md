@@ -15,18 +15,9 @@ JS는 `src/services/widget.ts`가 스냅샷을 만들고 `modules/widget-bridge`
 
 ## iOS
 
-`plugins/withWidgets.js`가 App Group(`group.app.deadline.guide`) entitlement를 넣고
-`native-widgets/ios/JebalWidget`을 `ios/JebalWidget`으로 복사한다.
+prebuild에서 `plugins/withWidgets.js`가 `@bacons/apple-targets`를 통해 `JebalWidget` 확장 타깃을 만들고 앱에 포함한다. Swift 소스와 Info.plist는 `native-widgets/ios/JebalWidget/`에서 수정한다.
 
-남은 1회 수동 단계 (Xcode):
-
-1. `npx expo prebuild --platform ios` 실행
-2. `ios/*.xcworkspace` 열기
-3. File → New → Target → **Widget Extension** 선택, 이름 `JebalWidget`
-   - "Include Configuration Intent" 해제
-4. `ios/JebalWidget/JebalWidget.swift`·`Info.plist`를 만든 타깃에 넣고 기존 템플릿 파일은 삭제
-5. 타깃 Signing & Capabilities에서 **App Groups** 추가 → `group.app.deadline.guide` 체크 (앱 타깃도 동일)
-6. 앱 타깃이 만든 위젯 타깃을 Embed하도록 확인 후 빌드
-
-> WidgetKit은 React 화면을 그대로 띄울 수 없어서 작은 JSON 스냅샷만 공유 저장소로 넘긴다.
-> 갱신 시각은 iOS가 조절하므로 분 단위 실시간 카운트다운을 약속하지 않는다.
+- 앱 번들 ID는 `app.deadline.guide`, 확장 번들 ID는 `app.deadline.guide.JebalWidget`이다. 두 App ID에 `group.app.deadline.guide`를 활성화하고 해당 App Group을 허용하는 프로비저닝 프로필로 서명한다.
+- EAS 환경에 Apple 개발 팀의 실제 `APPLE_TEAM_ID`를 설정하거나 `app.json`의 `ios.appleTeamId`를 지정한다. `npx expo config --type public`의 `extra.eas.build.experimental.ios.appExtensions`에서 확장 서명 설정을 확인할 수 있다.
+- 로컬 프로젝트 생성은 `npx expo prebuild --no-install`로 확인한다. 네이티브 iOS 컴파일에는 Xcode 16 이상과 CocoaPods 1.16.2 이상이 필요하다.
+- 앱에서 할 일을 바꾼 뒤 홈 화면의 위젯이 새 스냅샷을 읽는지 확인한다. 실제 갱신 시각은 WidgetKit이 관리한다.

@@ -69,10 +69,7 @@ export function cacheEntitlements(
   },
   now: number,
 ): AppDataV2 {
-  const packs = new Set([
-    ...data.entitlements.packs,
-    ...(next.packs ?? []),
-  ]);
+  const packs = new Set(next.packs ?? data.entitlements.packs);
   return {
     ...data,
     entitlements: {

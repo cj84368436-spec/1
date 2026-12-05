@@ -58,7 +58,7 @@ test("커스텀 캐릭터는 Pro에서만 만들 수 있고 6명까지다", () =
   expect(canCreateCustom(ents({ pro: true }), maxCustomCharacters, NOW)).toBe(false);
 });
 
-test("스토어 권한을 캐시하면 Pro와 팩을 합쳐 남기고 만료 시각을 기록한다", () => {
+test("스토어의 활성 권한 목록으로 환불된 팩을 회수하고 Pro 만료 시각을 기록한다", () => {
   const d = data({ entitlements: ents({ packs: ["boss"] }) });
   const next = cacheEntitlements(
     d,
@@ -67,7 +67,7 @@ test("스토어 권한을 캐시하면 Pro와 팩을 합쳐 남기고 만료 시
   );
   expect(next.entitlements.pro).toBe(true);
   expect(next.entitlements.proExpiresAt).toBe(NOW + 1000);
-  expect(next.entitlements.packs.sort()).toEqual(["boss", "coach"]);
+  expect(next.entitlements.packs.sort()).toEqual(["coach"]);
   expect(next.entitlements.source).toBe("store");
   expect(next.entitlements.updatedAt).toBe(NOW);
 });
