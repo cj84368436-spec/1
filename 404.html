@@ -23,6 +23,12 @@
         flex: 1;
       }
     </style>
+  <script>
+      // 404 fallback: 칼로리 서브패스의 깊은 링크는 칼로리 앱으로 되돌린다.
+      if (location.pathname.indexOf("/1/calorie") === 0) {
+        location.replace("/1/calorie/");
+      }
+    </script>
   </head>
 
   <body>
