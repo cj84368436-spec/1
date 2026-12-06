@@ -22,13 +22,13 @@ npx expo export --platform android
 
 예를 들어 `eas build --profile preview --platform android`로 내부 테스트 빌드를 만든다. 첫 빌드 전에 EAS 프로젝트를 연결하고 빌드할 플랫폼의 서명 자격 증명을 설정한다. iOS 앱과 확장의 App Group 설정은 [네이티브 위젯 문서](native-widgets/README.md)를 참고한다.
 
-아래 파일은 빌드 검증용 체크 표시 PNG다. 출시용 이미지를 같은 경로에 교체하면 설정을 그대로 사용할 수 있다.
+`assets/icon.png`·`assets/adaptive-icon.png`·`assets/splash-icon.png`는 확정된 앱 아이콘(스마트폰 의인화 + 확성기 + 체크 카드)이다. 아래 규격만 지키면 같은 경로에서 파일만 교체하면 된다.
 
 | 파일 | 교체 기준 |
 |---|---|
 | `assets/icon.png` | 1024×1024, 불투명한 앱 아이콘 |
-| `assets/adaptive-icon.png` | 1024×1024, 투명 배경의 Android 전경. 주요 도형은 중앙 안전 영역에 배치 |
-| `assets/splash-icon.png` | 투명 배경 스플래시 로고. 배경색과 표시 폭은 `app.json`의 `expo-splash-screen` 설정에서 조정 |
+| `assets/adaptive-icon.png` | 1024×1024, 투명 배경의 Android 전경. 주요 도형은 중앙 안전 영역에 배치(아트 폭 70%). `android.adaptiveIcon.backgroundColor`는 아이콘 바탕색(`#FBFBFB`) |
+| `assets/splash-icon.png` | 1024×1024, 투명 배경 스플래시 로고. 배경색과 표시 폭은 `app.json`의 `expo-splash-screen` 설정에서 조정(`#20312F`, 168) |
 
 ## 폴더
 

@@ -1,8 +1,8 @@
 # 캐릭터 이미지 자리 (18장)
 
-아직 이미지가 없어서 앱은 이모지(`src/content/characters.ts`의 `icon`)로 그립니다.
-GPT로 귀여운 SD 캐릭터를 그린 뒤 이 폴더에 넣고 `src/content/characterImages.ts`의
-주석만 풀면 홈·전화·집중·성적표 화면이 한 번에 이미지로 바뀝니다.
+2등신 캐릭터 18장(6명 × 평온·조급·광기)이 투명 PNG로 들어 있고 `src/content/characterImages.ts`에
+연결되어 있어 홈 무대·전화·집중·성적표가 이 이미지로 그려집니다. 그림을 바꾸려면 같은 이름으로
+파일만 교체하면 됩니다(파일 이름을 바꾸면 `characterImages.ts`의 require 경로도 같이 고칩니다).
 
 ## 파일 이름 (정확히 이 이름으로)
 
