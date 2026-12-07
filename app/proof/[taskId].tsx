@@ -13,6 +13,7 @@ import {
   Missing,
   Page,
   Title,
+  colors,
   failure,
   goBack,
   useTask,
@@ -45,7 +46,7 @@ function Celebration({ info, at }: { info: CharacterInfo; at: number }) {
         <CharacterAvatar info={info} stage="calm" size={132} />
       </Animated.View>
       <Label>{info.name}</Label>
-      <Text accessibilityRole="header" style={{ color: "#20312F", fontSize: 30, lineHeight: 42, fontWeight: "800", textAlign: "center" }}>
+      <Text accessibilityRole="header" style={{ color: colors.text, fontSize: 30, lineHeight: 42, fontWeight: "800", textAlign: "center" }}>
         {line(info.id, "praise", at, info.tone)}
       </Text>
     </View>
@@ -136,8 +137,8 @@ export default function ProofScreen() {
   if (reward !== null) {
     const info = characterInfo(data, task.character);
     return (
-      <Page tone="#E1EFE1">
-        <Label>{task.title} · 완료</Label>
+      <Page>
+        <Text style={{ color: colors.success, fontSize: 16, fontWeight: "700" }}>{task.title} · 완료</Text>
         <Celebration info={info} at={reward} />
         <Button title="오늘 해낸 일 보기" onPress={() => router.replace({
           pathname: "/report", params: { view: "today" },
@@ -217,7 +218,7 @@ export default function ProofScreen() {
           />
         </>
       )}
-      <Button secondary title="돌아가기" disabled={busy} onPress={goBack} />
+      <Button variant="ghost" title="돌아가기" disabled={busy} onPress={goBack} />
     </Page>
   );
 }

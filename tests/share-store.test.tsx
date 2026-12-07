@@ -7,7 +7,7 @@ import { line } from "../src/content/select";
 import { productIds } from "../src/content/store";
 import { router } from "expo-router";
 import * as Speech from "expo-speech";
-import Store from "../app/store";
+import Store from "../app/(tabs)/store";
 import type { Data } from "../src/domain/types";
 import { emptyData } from "../src/domain/types";
 

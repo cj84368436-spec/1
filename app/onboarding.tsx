@@ -3,7 +3,7 @@ import { Redirect, router } from "expo-router";
 import { Pressable, StyleSheet, Text, View } from "react-native";
 import { characterInfo } from "../src/content/characters";
 import { CharacterAvatar } from "../src/features/CharacterAvatar";
-import { Button, Label, Page, Title, accent, failure, ink } from "../src/features/ui";
+import { Button, Label, Page, Title, colors, failure } from "../src/features/ui";
 import { leaveTrial } from "../src/domain/trial";
 import { update, useData } from "../src/services/store";
 
@@ -53,11 +53,11 @@ export default function Onboarding() {
 
 const styles = StyleSheet.create({
   choice: {
-    minHeight: 70, padding: 14, borderRadius: 14, backgroundColor: "white",
-    flexDirection: "row", alignItems: "center", gap: 12, borderWidth: 2, borderColor: "transparent",
+    minHeight: 70, padding: 14, borderRadius: 20, backgroundColor: colors.surface,
+    flexDirection: "row", alignItems: "center", gap: 12, borderWidth: 1, borderColor: colors.border,
   },
-  selected: { borderColor: accent },
-  name: { color: ink, fontSize: 19, fontWeight: "700" },
-  caption: { color: ink, fontSize: 14, marginTop: 2 },
-  mark: { color: accent, fontSize: 22 },
+  selected: { borderColor: colors.primary, backgroundColor: colors.primaryTint },
+  name: { color: colors.text, fontSize: 19, fontWeight: "700" },
+  caption: { color: colors.muted, fontSize: 14, marginTop: 2 },
+  mark: { color: colors.primary, fontSize: 22 },
 });

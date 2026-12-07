@@ -1,6 +1,7 @@
 import React from "react";
 import { render, screen } from "@testing-library/react-native";
-import Report from "../app/report";
+import Report from "../app/(tabs)/report";
+import { NOW as now } from "./fixtures";
 import type { Data } from "../src/domain/types";
 import { emptyData } from "../src/domain/types";
 
@@ -20,7 +21,8 @@ jest.mock("../src/services/store", () => ({
   useData: () => mockData,
 }));
 
-const now = Date.now();
+beforeAll(() => jest.useFakeTimers({ now }));
+afterAll(() => jest.useRealTimers());
 beforeEach(() => {
   mockView = undefined;
   mockData = {
@@ -85,10 +87,12 @@ test("완료 상세에서 내가 찍은 인증 사진을 다시 볼 수 있다",
 test("주간 성적표에 달성률·미룬 횟수·도망 횟수·딴짓 빚·한줄평이 나온다", () => {
   render(<Report />);
   expect(screen.getByText(/달성률/)).toBeTruthy();
-  expect(screen.getByText(/미룬 1회/)).toBeTruthy();
-  expect(screen.getByText(/도망 3회/)).toBeTruthy();
-  expect(screen.getByText(/거절 1회/)).toBeTruthy();
-  expect(screen.getByText(/딴짓 빚 15분.*가출/)).toBeTruthy();
+  expect(screen.getByLabelText("미룬 횟수 1회")).toBeTruthy();
+  expect(screen.getByLabelText("도망 횟수 3회")).toBeTruthy();
+  expect(screen.getByLabelText("전화 거절 1회")).toBeTruthy();
+  expect(screen.getByLabelText("딴짓 빚 15분")).toBeTruthy();
+  expect(screen.getByLabelText("주간 등급 F")).toBeTruthy();
+  expect(screen.getByText(/이번 주 가출은 0회/)).toBeTruthy();
   expect(screen.getByText(/팀장님의 한줄평/)).toBeTruthy();
   expect(screen.getByText("공유 카드 만들기")).toBeTruthy();
 });

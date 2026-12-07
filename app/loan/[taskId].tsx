@@ -22,6 +22,7 @@ import {
   Missing,
   Page,
   Title,
+  colors,
   failure,
   goBack,
   useClock,
@@ -75,7 +76,7 @@ export default function Loan() {
   }
 
   return (
-    <Page tone="#F6E2D6">
+    <Page>
       <Label>{task.title}</Label>
       <Title>도파민 사채</Title>
       <Card>
@@ -87,7 +88,7 @@ export default function Loan() {
         </View>
         {taken ? (
           <>
-            <Text style={{ fontSize: 26, fontWeight: "800" }}>
+            <Text style={{ color: colors.primary, fontSize: 26, fontWeight: "800" }}>
               {time(taken)}에 복귀하세요
             </Text>
             <Label>
@@ -98,7 +99,7 @@ export default function Loan() {
           </>
         ) : active ? (
           <>
-            <Text style={{ fontSize: 24, fontWeight: "800" }}>
+            <Text style={{ color: colors.primary, fontSize: 24, fontWeight: "800" }}>
               {time(active.returnAt)}까지 빌린 상태예요
             </Text>
             <Label>
@@ -106,7 +107,7 @@ export default function Loan() {
               빌린 {active.principalMinutes}분
             </Label>
             <Label>복귀하면 이자를 두 번 받아요. 지금은 조용히 기다릴게요.</Label>
-            <Button secondary title="돌아가기" onPress={goBack} />
+            <Button variant="ghost" title="돌아가기" onPress={goBack} />
           </>
         ) : (
           <>
@@ -131,7 +132,7 @@ export default function Loan() {
             {!borrow.ok && running && running.taskId === task.id && (
               <Label>이미 이 할 일로 빌렸어요. 복귀 시각까지 기다려 주세요.</Label>
             )}
-            <Button secondary title="그냥 하기" onPress={goBack} />
+            <Button variant="ghost" title="그냥 하기" onPress={goBack} />
           </>
         )}
       </Card>

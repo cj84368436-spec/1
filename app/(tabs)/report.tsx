@@ -6,17 +6,18 @@ import {
   Label,
   Page,
   Title,
-  row,
+  colors,
   useClock,
-} from "../src/features/ui";
-import { useData } from "../src/services/store";
-import { buildWidget, widgetLines } from "../src/services/widget";
-import { rateLabel, weeklyMetrics } from "../src/domain/report";
-import { characterInfo } from "../src/content/characters";
-import { line } from "../src/content/select";
-import { CharacterAvatar } from "../src/features/CharacterAvatar";
-import { trialTasks } from "../src/domain/trial";
-import type { Proof } from "../src/domain/types";
+} from "../../src/features/ui";
+import { useData } from "../../src/services/store";
+import { buildWidget, widgetLines } from "../../src/services/widget";
+import { weeklyPresentation } from "../../src/features/sharing/presentation";
+import { DeadlineStrip, MetricGrid, Score } from "../../src/features/sharing/WeeklySummary";
+import { characterInfo } from "../../src/content/characters";
+import { line } from "../../src/content/select";
+import { CharacterAvatar } from "../../src/features/CharacterAvatar";
+import { trialTasks } from "../../src/domain/trial";
+import type { Proof } from "../../src/domain/types";
 
 function proofLabel(proof: Proof, exits?: number) {
   if (proof.kind === "photo") return "사진 인증";
@@ -31,7 +32,7 @@ export default function Report() {
     { taskId, view } = useLocalSearchParams<{ taskId?: string; view?: string }>();
   const t = data.tasks.find((t) => t.id === taskId),
     widget = widgetLines(buildWidget(data, now)),
-    metrics = weeklyMetrics(data, now),
+    { card, metrics } = weeklyPresentation(data, now),
     info = t ? characterInfo(data, t.character) : undefined;
   const proof = t?.completion?.proof,
     session =
@@ -47,7 +48,7 @@ export default function Report() {
     return (
       <Page>
         <Title>오늘 해낸 일</Title>
-        {stampedToday && <Card tone="#E1EFE1">
+        {stampedToday && <Card>
           <Label>첫 체험 · 2분 완료 도장</Label>
           <Title>{trialTasks[trial.character].title}</Title>
           <Label>{characterInfo(data, trial.character).name}와 2분을 채웠어요.</Label>
@@ -64,10 +65,12 @@ export default function Report() {
   }
   return (
     <Page>
-      <Label>제발좀해</Label>
-      <Title>게으름 성적표</Title>
+      <View style={{ gap: 5 }}>
+        <Text style={{ color: colors.primary, fontWeight: "700", fontSize: 14 }}>이번 주 · {card.period}</Text>
+        <Title>게으름 성적표</Title>
+      </View>
       {t?.completion && info && (
-        <Card tone="#DCEFE2">
+        <Card>
           <View style={{ flexDirection: "row", alignItems: "center", gap: 10 }}>
             <CharacterAvatar info={info} stage="calm" size={44} />
             <Label>{info.name}</Label>
@@ -93,62 +96,42 @@ export default function Report() {
       )}
 
       <Card>
-        <Label>이번 주 마감 · 월요일부터 일요일까지</Label>
-        <Title>달성률 {rateLabel(metrics.achievementRate)}</Title>
-        <Label>
-          달성 {metrics.achieved}건　·　실패 {metrics.failed}건　·　진행 중{" "}
-          {metrics.pending}건
-        </Label>
-        <Label>
-          실패 {metrics.failed}건에는 지각 완료 {metrics.late}건이 포함돼요.
-        </Label>
-        {metrics.achievementRate === null && (
-          <Label>
-            아직 집계할 마감이 없어요. 마감이 지나야 달성률이 계산돼요.
-          </Label>
-        )}
-      </Card>
-
-      <Card tone="#EFE3DA">
-        <Label>이번 주의 흔적</Label>
-        <Label>
-          미룬 {metrics.postponed}회　·　도망 {metrics.escapes}회　·　거절{" "}
-          {metrics.declined}회
-        </Label>
-        <Label>딴짓 빚 {metrics.loanDebtMinutes}분　·　가출 {metrics.runaways}회</Label>
-        <Label>
-          미룬 횟수는 미루기·대출을 고른 횟수, 도망 횟수는 집중 중 앱을 나간
-          횟수예요.
-        </Label>
-      </Card>
-
-      {metrics.character && (
-        <Card tone="#F6D7C8">
-          <Label>{metrics.character.name}의 한줄평</Label>
-          <Text style={{ fontSize: 21, fontWeight: "700", lineHeight: 30 }}>
-            {metrics.character.comment}
+        <Score data={card} />
+        <View style={{ borderTopWidth: 1, borderColor: colors.border, paddingTop: 10 }}>
+          <Text style={{ color: colors.text, fontSize: 15, fontWeight: "700" }}>
+            달성 {metrics.achieved}건　·　실패 {metrics.failed}건　·　진행 중 {metrics.pending}건
           </Text>
+        </View>
+        <Text style={{ fontSize: 13, lineHeight: 20, color: colors.muted }}>
+          {card.grade === null
+            ? "아직 집계할 마감이 없어요. 마감을 지킨 일과 지난 마감으로 달성률을 계산해요."
+            : `실패 ${metrics.failed}건에는 지각 완료 ${metrics.late}건이 포함돼요.`}
+        </Text>
+      </Card>
+      <Card>
+        <DeadlineStrip data={card} />
+      </Card>
+      <View style={{ gap: 10 }}>
+        <Text accessibilityRole="header" style={{ color: colors.text, fontWeight: "800", fontSize: 21 }}>이번 주의 흔적</Text>
+        <MetricGrid data={card} />
+        <Text style={{ color: colors.muted, fontSize: 13, lineHeight: 20 }}>
+          미룬 횟수는 미루기·대출을 고른 횟수, 도망 횟수는 집중 중 앱을 나간 횟수예요. 이번 주 가출은 {metrics.runaways}회예요.
+        </Text>
+      </View>
+      {metrics.character && (
+        <Card>
+          <Text style={{ color: colors.primary, fontSize: 14, fontWeight: "700" }}>{metrics.character.name}의 한줄평</Text>
+          <Text style={{ color: colors.text, fontSize: 20, fontWeight: "700", lineHeight: 29 }}>{metrics.character.comment}</Text>
         </Card>
       )}
-
-      <Card tone="#E8E4F5">
-        <Label>수치심 위젯 미리보기</Label>
-        <Text style={{ fontSize: 18, fontWeight: "800" }}>{widget.small}</Text>
+      <Button title="공유 카드 만들기" onPress={() => router.push("/report/share")} />
+      <Card>
+        <Text style={{ color: colors.muted, fontSize: 14, fontWeight: "700" }}>수치심 위젯 미리보기</Text>
+        <Text style={{ color: colors.text, fontSize: 18, fontWeight: "800" }}>{widget.small}</Text>
         {widget.medium !== widget.small && <Label>{widget.medium}</Label>}
         <Label>{widget.line}</Label>
       </Card>
-
-      <View style={row}>
-        <Button
-          title="공유 카드 만들기"
-          onPress={() => router.push("/report/share")}
-        />
-        <Button
-          secondary
-          title="홈으로"
-          onPress={() => router.dismissTo("/home")}
-        />
-      </View>
+      {taskId && <Button secondary title="홈으로" onPress={() => router.dismissTo("/home")} />}
     </Page>
   );
 }

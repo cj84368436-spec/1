@@ -1,14 +1,16 @@
-import { useRef, useState } from "react";
-import { Alert, Linking, Platform, TextInput, View } from "react-native";
-import Picker from "@react-native-community/datetimepicker";
+import { useCallback, useRef, useState } from "react";
+import Ionicons from "@expo/vector-icons/Ionicons";
+import { Alert, Linking, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from "react-native";
+import Picker, { type DateTimePickerEvent } from "@react-native-community/datetimepicker";
 import { router, useLocalSearchParams } from "expo-router";
 import { randomUUID } from "expo-crypto";
 import {
   categories, Category, CharacterId, isPresetCharacter, presetCharacters, Repeat,
 } from "../../src/domain/types";
 import { characterInfo } from "../../src/content/characters";
+import { customTones } from "../../src/content/store";
 import { ownsCharacter } from "../../src/domain/entitlements";
-import { Button, Card, Label, Missing, Page, Title, failure, row, useClock } from "../../src/features/ui";
+import { Button, Missing, Page, Title, colors, failure, row, useClock } from "../../src/features/ui";
 import { permission } from "../../src/services/notifications";
 import { syncCallSchedule } from "../../src/services/callSchedule";
 import { useData, update } from "../../src/services/store";
@@ -25,6 +27,55 @@ function localHour(now: number, daysAhead: number, hour: number) {
   date.setDate(date.getDate() + daysAhead);
   date.setHours(hour, 0, 0, 0);
   return date;
+}
+
+const deadlines = [
+  { label: "30분 뒤", getDate: (now: number) => new Date(now + 30 * 60000) },
+  { label: "1시간 뒤", getDate: (now: number) => new Date(now + 60 * 60000) },
+  { label: "오늘 밤 10시", getDate: (now: number) => localHour(now, 0, 22) },
+  { label: "내일 오전 9시", getDate: (now: number) => localHour(now, 1, 9) },
+] as const;
+type DeadlineChoice = (typeof deadlines)[number]["label"] | "직접 선택";
+
+function Chip({ label, selected, disabled = false, onPress }: {
+  label: string; selected: boolean; disabled?: boolean; onPress: () => void;
+}) {
+  return <Pressable accessibilityRole="button" accessibilityLabel={label}
+    accessibilityState={{ selected, disabled }} disabled={disabled} onPress={onPress}
+    style={({ pressed }) => [styles.chip, selected && styles.selected, (pressed || disabled) && styles.dim]}>
+    <Text style={[styles.chipLabel, selected && styles.selectedText]}>{label}</Text>
+  </Pressable>;
+}
+
+function DeadlinePicker({ initial, onConfirm, onCancel }: {
+  initial: Date; onConfirm: (date: Date) => void; onCancel: () => void;
+}) {
+  const [draft, setDraft] = useState(initial);
+  const [mode, setMode] = useState<"date" | "time">("date");
+  const onChange = useCallback((event: DateTimePickerEvent, date?: Date) => {
+    if (event.type !== "set" || !date) return onCancel();
+    if (Platform.OS === "ios") {
+      setDraft(date);
+    } else if (mode === "date") {
+      const next = new Date(draft);
+      next.setFullYear(date.getFullYear(), date.getMonth(), date.getDate());
+      setDraft(next);
+      setMode("time");
+    } else {
+      const next = new Date(draft);
+      next.setHours(date.getHours(), date.getMinutes(), 0, 0);
+      onConfirm(next);
+    }
+  }, [draft, mode, onCancel, onConfirm]);
+
+  return <View>
+    <Picker testID="deadline-picker" value={draft} mode={Platform.OS === "ios" ? "datetime" : mode}
+      display={Platform.OS === "ios" ? "spinner" : "default"} textColor={colors.text} onChange={onChange} />
+    {Platform.OS === "ios" && <View style={styles.pickerActions}>
+      <Button variant="ghost" title="취소" onPress={onCancel} />
+      <Button title="선택 완료" onPress={() => onConfirm(draft)} />
+    </View>}
+  </View>;
 }
 
 function askForCalls() {
@@ -55,7 +106,19 @@ export default function NewTask() {
   );
   const [due, setDue] = useState(() => task ? new Date(task.due)
     : first ? localHour(now, 1, 9) : new Date(now + 3600000));
-  const [mode, setMode] = useState<"date" | "time" | null>(null);
+  const [deadlineChoice, setDeadlineChoice] = useState<DeadlineChoice>(
+    task ? "직접 선택" : first ? "내일 오전 9시" : "1시간 뒤",
+  );
+  const [picking, setPicking] = useState(false);
+  const [showOptions, setShowOptions] = useState(false);
+  const closePicker = useCallback(() => setPicking(false), []);
+  const confirmDeadline = useCallback((date: Date) => {
+    const next = new Date(date);
+    next.setSeconds(0, 0);
+    setDue(next);
+    setDeadlineChoice("직접 선택");
+    setPicking(false);
+  }, []);
   const [saving, setSaving] = useState(false);
   const lock = useRef(false);
   const options: CharacterId[] = [
@@ -135,101 +198,143 @@ export default function NewTask() {
   }
 
   const guideInfo = characterInfo(data, guide);
+  const repeatLabel = repeat === "none" ? "반복 없음" : repeatChoices.find(item => item.value === repeat)!.label;
+  const optionsSummary = category + " · " + repeatLabel;
   return (
     <Page>
-      {first ? (
-        <Card tone="#DEEEE2">
-          <View style={{ flexDirection: "row", alignItems: "center", gap: 10 }}>
-            <CharacterAvatar info={guideInfo} stage="calm" size={52} />
-            <Label>{guideInfo.name}</Label>
+      {first ? <View style={styles.section}>
+        <View style={styles.guide}>
+          <CharacterAvatar info={guideInfo} stage="calm" size={44} />
+          <View style={styles.guideText}>
+            <Text style={styles.caption}>{guideInfo.name}</Text>
+            <Title>내일 뭐 맡길래요?</Title>
           </View>
-          <Title>내일 뭐 맡길래요?</Title>
-          {guide !== character && !ownsCharacter(data.entitlements, guide, now) && (
-            <Label>{guideInfo.name}은 체험 캐릭터예요. 이번 일은 {characterInfo(data, character).name}에게 맡겨요.</Label>
-          )}
-        </Card>
-      ) : <Title>{task ? "할 일 편집" : "할 일 등록"}</Title>}
-      <Label>무엇을 끝낼까요?</Label>
-      <TextInput
-        accessibilityLabel="할 일 제목"
-        placeholder="예: 논문 서론 한 문단 쓰기"
-        maxLength={100}
-        value={title}
-        onChangeText={setTitle}
-        style={{ backgroundColor: "white", borderRadius: 14, padding: 16, fontSize: 17 }}
-      />
-      <Label>카테고리</Label>
-      <View style={row}>
-        {categories.map((c) => (
-          <Button key={c} secondary={c !== category} title={c} onPress={() => setCategory(c)} />
-        ))}
+        </View>
+        {guide !== character && !ownsCharacter(data.entitlements, guide, now) &&
+          <Text style={styles.caption}>{guideInfo.name}은 체험 캐릭터예요. 이번 일은 {characterInfo(data, character).name}에게 맡겨요.</Text>}
+      </View> : <Title>{task ? "할 일 편집" : "할 일 등록"}</Title>}
+
+      <View style={styles.section}>
+        <Text style={styles.heading}>할 일 제목</Text>
+        <TextInput accessibilityLabel="할 일 제목" placeholder="예: 논문 서론 한 문단 쓰기"
+          placeholderTextColor={colors.muted} selectionColor={colors.primary} maxLength={100}
+          value={title} onChangeText={setTitle} returnKeyType="done" style={styles.input} />
       </View>
-      <Card>
-        <Label>마감 시각</Label>
+
+      <View style={styles.section}>
+        <Text style={styles.heading}>마감 시각</Text>
         <View style={row}>
-          <Button secondary title="30분 뒤" onPress={() => setDue(new Date(Date.now() + 1800000))} />
-          <Button secondary title="오늘 저녁 7시" disabled={+localHour(now, 0, 19) <= now}
-            onPress={() => setDue(localHour(Date.now(), 0, 19))} />
-          <Button secondary title="내일 아침 9시" onPress={() => setDue(localHour(Date.now(), 1, 9))} />
-        </View>
-        <View style={row}>
-          <Button secondary title={due.toLocaleDateString("ko-KR")} onPress={() => setMode("date")} />
-          <Button secondary title={due.toLocaleTimeString("ko-KR", { hour: "2-digit", minute: "2-digit" })}
-            onPress={() => setMode("time")} />
-        </View>
-        {mode && (
-          <Picker
-            value={due}
-            mode={mode}
-            display={Platform.OS === "ios" ? "spinner" : "default"}
-            onChange={(e, date) => {
-              if (Platform.OS !== "ios") setMode(null);
-              if (e.type === "set" && date) {
-                const next = new Date(due);
-                if (mode === "date") next.setFullYear(date.getFullYear(), date.getMonth(), date.getDate());
-                else next.setHours(date.getHours(), date.getMinutes());
-                next.setSeconds(0, 0);
-                setDue(next);
-              }
-            }}
-          />
-        )}
-        {mode && Platform.OS === "ios" && <Button title="선택 완료" onPress={() => setMode(null)} />}
-        <Label>반복</Label>
-        <View style={row}>
-          {repeatChoices.map((choice) => (
-            <Button key={choice.value} title={choice.label} secondary={repeat !== choice.value}
-              onPress={() => setRepeat(choice.value)} />
+          {deadlines.map(({ label, getDate }) => (
+            <Chip key={label} label={label} selected={!picking && deadlineChoice === label} disabled={+getDate(now) <= now}
+              onPress={() => { setDue(getDate(Date.now())); setDeadlineChoice(label); closePicker(); }} />
           ))}
+          <Chip label="직접 선택" selected={picking || deadlineChoice === "직접 선택"} onPress={() => setPicking(true)} />
         </View>
-      </Card>
-      <Label>담당 캐릭터</Label>
-      <View style={row}>
-        {options.map((id) => {
-          const info = characterInfo(data, id);
-          const owned = ownsCharacter(data.entitlements, id, now);
-          return (
-            <View key={id} style={{ alignItems: "center", gap: 4, minWidth: 96 }}>
-              <CharacterAvatar info={info} stage="calm" size={44} />
-              <Button
-                title={info.name + (owned ? "" : " 🔒")}
-                secondary={id !== character}
-                onPress={() => {
-                  if (owned) return setCharacter(id);
-                  if (isPresetCharacter(id)) router.push({
-                    pathname: "/characters/sample", params: { character: id },
-                  });
-                  else Alert.alert("나만의 캐릭터", "Pro 구독 중에 배정할 수 있어요.");
-                }}
-              />
-            </View>
-          );
-        })}
+        {picking && <DeadlinePicker initial={due} onCancel={closePicker} onConfirm={confirmDeadline} />}
+        <Text style={styles.caption}>{due.toLocaleString("ko-KR", {
+          year: "numeric", month: "long", day: "numeric", weekday: "short", hour: "numeric", minute: "2-digit",
+        })} 마감</Text>
       </View>
-      <Button secondary title="나만의 캐릭터 만들기" onPress={() => router.push("/characters/custom")} />
-      <Button title={task ? "변경 저장" : "등록하기"} disabled={saving} onPress={save} />
-      <Button secondary title={first ? "체험으로 돌아가기" : "홈으로"} disabled={saving}
+
+      <View style={styles.section}>
+        <Text style={styles.heading}>담당 캐릭터</Text>
+        <ScrollView horizontal showsHorizontalScrollIndicator={false}
+          keyboardShouldPersistTaps="handled" contentContainerStyle={styles.characters}>
+          {options.map((id) => {
+            const info = characterInfo(data, id);
+            const owned = ownsCharacter(data.entitlements, id, now);
+            const selected = id === character;
+            const sample = customTones.find(tone => tone.id === info.tone)?.sample;
+            const lockedAction = isPresetCharacter(id) ? "샘플 듣기" : "Pro 전용";
+            return <Pressable key={id} accessibilityRole="button"
+              accessibilityLabel={owned ? info.name : info.name + " · " + lockedAction}
+              accessibilityHint={sample} accessibilityState={{ selected }}
+              style={({ pressed }) => [styles.character, selected && styles.selected, pressed && styles.dim]}
+              onPress={() => {
+                if (owned) return setCharacter(id);
+                if (isPresetCharacter(id)) router.push({
+                  pathname: "/characters/sample", params: { character: id },
+                });
+                else Alert.alert("나만의 캐릭터", "Pro 구독 중에 배정할 수 있어요.");
+              }}>
+              <View style={styles.portraitRow}>
+                <CharacterAvatar info={info} stage="calm" size={54} />
+                {selected && <Text style={styles.selectedText}>✓</Text>}
+              </View>
+              <Text style={styles.name}>{info.name}</Text>
+              {sample && <Text style={styles.sample}>“{sample}”</Text>}
+              {!owned && <Text style={styles.locked}>🔒 {lockedAction}</Text>}
+            </Pressable>;
+          })}
+          <Pressable accessibilityRole="button" accessibilityLabel="나만의 캐릭터 만들기"
+            onPress={() => router.push("/characters/custom")}
+            style={({ pressed }) => [styles.character, styles.createCharacter, pressed && styles.dim]}>
+            <Text style={styles.createPlus}>＋</Text>
+            <Text style={styles.chipLabel}>나만의 캐릭터 만들기</Text>
+          </Pressable>
+        </ScrollView>
+      </View>
+
+      <View style={styles.options}>
+        <Pressable accessibilityRole="button" accessibilityLabel="카테고리·반복 설정"
+          accessibilityValue={{ text: optionsSummary }}
+          accessibilityState={{ expanded: showOptions }} onPress={() => setShowOptions(open => !open)}
+          style={styles.optionsHeader}>
+          <Text style={styles.chipLabel}>카테고리 · 반복</Text>
+          <Text style={styles.summary}>{optionsSummary}</Text>
+          <Ionicons name={showOptions ? "chevron-up" : "chevron-down"} size={16} color={colors.muted} />
+        </Pressable>
+        {showOptions && <View style={styles.optionGroups}>
+          <Text style={styles.heading}>카테고리</Text>
+          <View style={row}>
+            {categories.map(c => <Chip key={c} label={c} selected={c === category} onPress={() => setCategory(c)} />)}
+          </View>
+          <Text style={styles.heading}>반복</Text>
+          <View style={row}>
+            {repeatChoices.map(({ value, label }) =>
+              <Chip key={value} label={label} selected={repeat === value} onPress={() => setRepeat(value)} />)}
+          </View>
+        </View>}
+      </View>
+      <Button title={task ? "변경 저장" : "등록하기"} disabled={saving || picking} onPress={save} />
+      <Button variant="ghost" title={first ? "체험으로 돌아가기" : "홈으로"} disabled={saving}
         onPress={() => router.replace(first ? "/onboarding" : "/home")} />
     </Page>
   );
 }
+
+const styles = StyleSheet.create({
+  section: { gap: 8 },
+  heading: { color: colors.text, fontSize: 16, fontWeight: "700" },
+  caption: { color: colors.muted, fontSize: 13, lineHeight: 19 },
+  input: {
+    backgroundColor: colors.surface, borderRadius: 12, borderWidth: 1, borderColor: colors.border,
+    color: colors.text, fontSize: 17, minHeight: 50, paddingHorizontal: 14, paddingVertical: 10,
+  },
+  guide: { flexDirection: "row", alignItems: "center", gap: 12 },
+  guideText: { flex: 1 },
+  chip: {
+    minHeight: 44, justifyContent: "center", alignItems: "center", paddingHorizontal: 12,
+    borderWidth: 1, borderColor: colors.border, backgroundColor: colors.surface, borderRadius: 12,
+  },
+  chipLabel: { fontSize: 14, fontWeight: "600", color: colors.text },
+  selected: { borderColor: colors.primary, backgroundColor: colors.primaryTint },
+  selectedText: { color: colors.primary, fontWeight: "700" },
+  dim: { opacity: 0.5 },
+  characters: { gap: 8 },
+  character: {
+    width: 140, padding: 12, gap: 4, alignItems: "stretch",
+    backgroundColor: colors.surface, borderRadius: 20, borderWidth: 1, borderColor: colors.border,
+  },
+  createCharacter: { justifyContent: "center", alignItems: "center", borderStyle: "dashed" },
+  createPlus: { fontSize: 28, color: colors.primary },
+  options: { backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.border, borderRadius: 16, paddingHorizontal: 14 },
+  optionsHeader: { minHeight: 48, flexDirection: "row", alignItems: "center", gap: 8 },
+  summary: { flex: 1, textAlign: "right", color: colors.muted, fontSize: 13 },
+  optionGroups: { gap: 8, paddingBottom: 14 },
+  portraitRow: { flexDirection: "row", justifyContent: "space-between", alignItems: "flex-start" },
+  name: { color: colors.text, fontSize: 16, fontWeight: "700" },
+  sample: { flexGrow: 1, color: colors.muted, fontSize: 13, lineHeight: 18 },
+  locked: { color: colors.muted, fontSize: 12, fontWeight: "600" },
+  pickerActions: { flexDirection: "row", justifyContent: "flex-end", gap: 8 },
+});

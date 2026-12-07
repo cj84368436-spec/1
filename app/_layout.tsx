@@ -1,4 +1,7 @@
 import React, { useCallback, useEffect, useState } from "react";
+import { DefaultTheme, ThemeProvider } from "@react-navigation/native";
+import { StatusBar } from "expo-status-bar";
+import { colors } from "../src/features/theme";
 import { Stack } from "expo-router";
 import { Alert, Pressable, Text, View } from "react-native";
 import {
@@ -11,6 +14,14 @@ import { hydrate, reset, update } from "../src/services/store";
 import { Banner, Button, Page, Label, NoticeAction } from "../src/features/ui";
 import { useLifecycle } from "../src/services/lifecycle";
 import { setupCategories } from "../src/services/notifications";
+
+const navigationTheme = {
+  ...DefaultTheme,
+  colors: {
+    ...DefaultTheme.colors, primary: colors.primary, background: colors.background,
+    card: colors.surface, text: colors.text, border: colors.border, notification: colors.danger,
+  },
+};
 
 const recovered: Record<string, string> = {
   reset: "저장 데이터가 손상되어 새로 시작했어요. 이전 기록은 기기에 백업해 뒀어요.",
@@ -40,7 +51,7 @@ function Routes({ notice: initial }: { notice?: { message: string } }) {
   }, [notice]);
   return (
     <Banner.Provider value={banner}>
-      <View style={{ flex: 1 }}>
+      <View style={{ flex: 1, backgroundColor: colors.background }}>
         <Stack
           screenOptions={({ route }) => ({
             headerShown: false,
@@ -60,7 +71,8 @@ function Routes({ notice: initial }: { notice?: { message: string } }) {
               left: 16,
               right: 16,
               top: insets.top + 8,
-              backgroundColor: "#662D29",
+              backgroundColor: colors.text,
+              borderLeftWidth: 4, borderLeftColor: colors.danger,
               padding: 16,
               borderRadius: 14,
               gap: 10,
@@ -82,13 +94,13 @@ function Routes({ notice: initial }: { notice?: { message: string } }) {
                 }}
                 style={{
                   alignSelf: "flex-start",
-                  backgroundColor: "#F4E3DE",
+                  backgroundColor: colors.surface,
                   paddingHorizontal: 14,
                   paddingVertical: 8,
                   borderRadius: 10,
                 }}
               >
-                <Text style={{ color: "#662D29", fontWeight: "800" }}>
+                <Text style={{ color: colors.text, fontWeight: "800" }}>
                   {notice.action.label}
                 </Text>
               </Pressable>
@@ -140,25 +152,28 @@ export default function Layout() {
     );
   return (
     <SafeAreaProvider>
-      {state === "ready" ? (
-        <Routes notice={notice ? { message: notice } : undefined} />
-      ) : (
-        <Page>
-          <Label>
-            {state === "error" ? "저장 데이터를 열 수 없어요." : "불러오는 중…"}
-          </Label>
-          {state === "error" && (
-            <>
-              <Label>
-                다시 시도해도 열리지 않으면 데이터를 초기화해 주세요. 할 일과
-                기록은 새로 시작하게 됩니다.
-              </Label>
-              <Button title="다시 시도" onPress={load} />
-              <Button secondary title="데이터 초기화" onPress={clear} />
-            </>
-          )}
-        </Page>
-      )}
+      <ThemeProvider value={navigationTheme}>
+        <StatusBar style="dark" />
+        {state === "ready" ? (
+          <Routes notice={notice ? { message: notice } : undefined} />
+        ) : (
+          <Page>
+            <Label>
+              {state === "error" ? "저장 데이터를 열 수 없어요." : "불러오는 중…"}
+            </Label>
+            {state === "error" && (
+              <>
+                <Label>
+                  다시 시도해도 열리지 않으면 데이터를 초기화해 주세요. 할 일과
+                  기록은 새로 시작하게 됩니다.
+                </Label>
+                <Button title="다시 시도" onPress={load} />
+                <Button secondary title="데이터 초기화" onPress={clear} />
+              </>
+            )}
+          </Page>
+        )}
+      </ThemeProvider>
     </SafeAreaProvider>
   );
 }

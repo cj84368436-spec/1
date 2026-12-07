@@ -1,6 +1,7 @@
 import React, {
   createContext,
   PropsWithChildren,
+  ReactNode,
   useContext,
   useEffect,
   useState,
@@ -16,9 +17,11 @@ import {
 import { SafeAreaView } from "react-native-safe-area-context";
 import { router, useLocalSearchParams } from "expo-router";
 import { useData } from "../services/store";
-export const ink = "#20312F",
-  paper = "#F7F5ED",
-  accent = "#135746";
+import { colors } from "./theme";
+export { colors } from "./theme";
+
+export const ink = colors.text, paper = colors.background, accent = colors.primary;
+export const InMainTabs = createContext(false);
 export interface NoticeAction {
   label: string;
   run: () => void;
@@ -49,61 +52,46 @@ export function goBack() {
   else router.replace("/home");
 }
 export function Page({
-  children,
-  tone = paper,
-}: PropsWithChildren<{ tone?: string }>) {
+  children, tone = paper, floating,
+}: PropsWithChildren<{ tone?: string; floating?: ReactNode }>) {
+  const tabPage = useContext(InMainTabs);
   return (
-    <SafeAreaView style={{ flex: 1, backgroundColor: tone }}>
+    <SafeAreaView
+      edges={tabPage ? ["top", "left", "right"] : ["top", "bottom", "left", "right"]}
+      style={[styles.page, { backgroundColor: tone }]}
+    >
       <ScrollView
         keyboardShouldPersistTaps="handled"
-        contentContainerStyle={{ padding: 24, gap: 16, flexGrow: 1 }}
+        showsVerticalScrollIndicator={false}
+        contentContainerStyle={[styles.content, floating != null && styles.floatingClearance]}
       >
         {children}
       </ScrollView>
+      {floating != null && <View pointerEvents="box-none" style={styles.floating}>{floating}</View>}
     </SafeAreaView>
   );
 }
+
 export function Title({ children }: PropsWithChildren) {
-  return (
-    <Text
-      accessibilityRole="header"
-      style={{
-        color: ink,
-        fontSize: 34,
-        fontWeight: "800",
-        letterSpacing: -1.5,
-      }}
-    >
-      {children}
-    </Text>
-  );
+  return <Text accessibilityRole="header" style={styles.heading}>{children}</Text>;
 }
+
 export function Label({ children }: PropsWithChildren) {
-  return (
-    <Text style={{ fontSize: 16, color: ink, lineHeight: 24 }}>{children}</Text>
-  );
+  return <Text style={styles.label}>{children}</Text>;
 }
-export function Card({
-  children,
-  tone = "white",
-}: PropsWithChildren<{ tone?: string }>) {
-  return (
-    <View
-      style={{ backgroundColor: tone, padding: 20, borderRadius: 20, gap: 12 }}
-    >
-      {children}
-    </View>
-  );
+
+export function Card({ children, tone = colors.surface }: PropsWithChildren<{ tone?: string }>) {
+  return <View style={[styles.card, { backgroundColor: tone }]}>{children}</View>;
 }
+
+type ButtonVariant = "primary" | "secondary" | "ghost";
 export function Button({
-  title,
-  onPress,
-  secondary = false,
-  disabled = false,
+  title, onPress, secondary = false, variant = secondary ? "secondary" : "primary", disabled = false,
 }: {
   title: string;
   onPress: () => void;
   secondary?: boolean;
+  variant?: ButtonVariant;
   disabled?: boolean;
 }) {
   return (
@@ -112,28 +100,44 @@ export function Button({
       accessibilityState={{ disabled }}
       disabled={disabled}
       onPress={onPress}
-      style={({ pressed }) => ({
-        minHeight: 46,
-        justifyContent: "center",
-        alignItems: "center",
-        paddingHorizontal: 16,
-        borderRadius: 14,
-        backgroundColor: secondary ? "#E4EAE4" : accent,
-        opacity: disabled ? 0.45 : pressed ? 0.72 : 1,
-      })}
+      style={({ pressed }) => [
+        styles.button, styles[variant], pressed && styles.pressed, disabled && styles.disabled,
+      ]}
     >
-      <Text
-        style={{
-          color: secondary ? ink : "white",
-          fontWeight: "700",
-          fontSize: 16,
-        }}
-      >
-        {title}
-      </Text>
+      <Text style={[styles.buttonLabel, variant === "primary" && styles.primaryLabel,
+        variant === "ghost" && styles.ghostLabel]}>{title}</Text>
     </Pressable>
   );
 }
+
+const styles = StyleSheet.create({
+  page: { flex: 1 },
+  content: {
+    paddingHorizontal: 20, paddingTop: 16, paddingBottom: 28, gap: 16,
+    width: "100%", maxWidth: 640, alignSelf: "center", flexGrow: 1,
+  },
+  floatingClearance: { paddingBottom: 88 },
+  floating: { position: "absolute", right: 20, bottom: 16 },
+  heading: { color: colors.text, fontSize: 30, lineHeight: 39, fontWeight: "800", letterSpacing: -1 },
+  label: { color: colors.muted, fontSize: 15, lineHeight: 22 },
+  card: {
+    borderRadius: 20, padding: 20, gap: 12, borderWidth: 1, borderColor: colors.border,
+    shadowColor: "#243E68", shadowOpacity: 0.055, shadowOffset: { width: 0, height: 3 },
+    shadowRadius: 8, elevation: 2,
+  },
+  button: {
+    minHeight: 48, paddingHorizontal: 16, paddingVertical: 10, justifyContent: "center",
+    alignItems: "center", borderRadius: 14, borderWidth: 1, borderColor: "transparent",
+  },
+  primary: { backgroundColor: colors.primary },
+  secondary: { backgroundColor: colors.surface, borderColor: colors.border },
+  ghost: { backgroundColor: "transparent" },
+  buttonLabel: { color: colors.text, fontSize: 16, lineHeight: 22, textAlign: "center", fontWeight: "700" },
+  primaryLabel: { color: colors.surface },
+  ghostLabel: { color: colors.primary },
+  pressed: { opacity: 0.78 },
+  disabled: { opacity: 0.45 },
+});
 export const row = StyleSheet.create({
   wrap: { flexDirection: "row", flexWrap: "wrap", gap: 8 },
 }).wrap;

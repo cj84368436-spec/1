@@ -19,6 +19,7 @@ import {
   Missing,
   Page,
   Title,
+  colors,
   failure,
   goBack,
   row,
@@ -67,15 +68,16 @@ export default function Excuse() {
   }
 
   return (
-    <Page tone="#EFE3DA">
+    <Page>
       <Label>{task.title}</Label>
       <Title>변명 변기통</Title>
       <Card>
         <View style={{ flexDirection: "row", alignItems: "center", gap: 10 }}>
           <CharacterAvatar info={info} stage="frenzy" size={56} />
-          <Label>
-            {info.name} · {new Date(task.due).toLocaleString("ko-KR")} 마감
-          </Label>
+          <View style={{ flex: 1 }}>
+            <Text style={{ color: colors.text, fontSize: 18, fontWeight: "700" }}>{info.name}</Text>
+            <Text style={{ color: colors.muted, fontSize: 14 }}>{new Date(task.due).toLocaleString("ko-KR")} 마감</Text>
+          </View>
         </View>
         {source === "notification" && (
           <Label>알림에서 미루기를 눌렀어요. 미룬 횟수 1회로 기록했어요.</Label>
@@ -94,6 +96,7 @@ export default function Excuse() {
         <TextInput
           accessibilityLabel="변명 직접 입력"
           placeholder="예: 너무 피곤해서 내일 할게"
+          placeholderTextColor={colors.muted}
           maxLength={80}
           value={text}
           onChangeText={(value) => {
@@ -101,7 +104,10 @@ export default function Excuse() {
             setType(null);
           }}
           style={{
-            backgroundColor: "white",
+            color: colors.text,
+            borderWidth: 1,
+            borderColor: colors.border,
+            backgroundColor: colors.background,
             borderRadius: 14,
             padding: 16,
             fontSize: 17,
@@ -114,10 +120,10 @@ export default function Excuse() {
       </Card>
 
       {reply && (
-        <Card tone="#F6D7C8">
+        <Card>
           <Label>{info.name}의 반박</Label>
           {reply.lines.map((text, i) => (
-            <Text key={i} style={{ fontSize: 20, fontWeight: "700", lineHeight: 30 }}>
+            <Text key={i} style={{ color: colors.text, fontSize: 20, fontWeight: "700", lineHeight: 30 }}>
               {text}
             </Text>
           ))}
@@ -137,7 +143,7 @@ export default function Excuse() {
           {!borrow.ok && <Label>{borrowRefusalText(borrow.reason)}</Label>}
         </Card>
       )}
-      <Button secondary title="닫기" onPress={goBack} />
+      <Button variant="ghost" title="닫기" onPress={goBack} />
     </Page>
   );
 }

@@ -69,9 +69,9 @@ export default function Assign() {
             </View>
           );
         })}
-        <Button secondary title="스토어에서 더 열기" onPress={() => router.push("/store")} />
-        <Button secondary title="돌아가기" onPress={goBack} />
       </Card>
+      <Button secondary title="스토어에서 더 열기" onPress={() => router.push("/store")} />
+      <Button variant="ghost" title="돌아가기" onPress={goBack} />
     </Page>
   );
 }

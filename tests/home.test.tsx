@@ -1,9 +1,14 @@
 import React from "react";
+import Ionicons from "@expo/vector-icons/Ionicons";
 import { Alert } from "react-native";
+import { router } from "expo-router";
+import { session } from "./fixtures";
 import { act, fireEvent, render, screen } from "@testing-library/react-native";
-import Home from "../app/home";
+import Home from "../app/(tabs)/home";
 import type { Data } from "../src/domain/types";
 import { emptyData } from "../src/domain/types";
+
+beforeAll(() => Ionicons.loadFont());
 
 jest.mock(
   "react-native-safe-area-context",
@@ -111,6 +116,7 @@ test("오타 난 할 일은 확인창을 거쳐 지워진다", async () => {
 test("완료한 일은 접혀 있다가 펼치면 보이고, 완료를 되돌릴 수 있다", async () => {
   render(<Home />);
   expect(screen.queryByText("오타 난 일")).toBeNull();
+  fireEvent.press(screen.getByRole("button", { name: "할 일 관리" }));
   fireEvent.press(screen.getByText("완료한 일 1건 보기"));
   expect(screen.getByText("오타 난 일")).toBeTruthy();
   expect(screen.getByText(/지각 완료/)).toBeTruthy();
@@ -140,7 +146,9 @@ test("할 일이 없으면 대표 캐릭터가 산책하며 등록을 권한다"
   render(<Home />);
   expect(screen.getByTestId("walking-stage")).toBeTruthy();
   expect(screen.getByText(/할 일이 하나도 없네|다음 할 일을 등록해 봐/)).toBeTruthy();
-  expect(screen.getByText("남은 할 일이 없어요. 새 할 일을 등록해 보세요.")).toBeTruthy();
+  expect(screen.getByText("남은 할 일이 없어요")).toBeTruthy();
+  fireEvent.press(screen.getByRole("button", { name: "할 일 등록" }));
+  expect(router.push).toHaveBeenLastCalledWith("/tasks/new");
 });
 
 test("가출한 캐릭터는 홈에 빈자리 카드로 남고 복귀 미션으로 이어진다", () => {
@@ -151,6 +159,7 @@ test("가출한 캐릭터는 홈에 빈자리 카드로 남고 복귀 미션으�
     ],
   };
   render(<Home />);
+  fireEvent.press(screen.getByRole("button", { name: "할 일 관리" }));
   expect(screen.getByText(/지도교수님.*나갔어요/)).toBeTruthy();
   expect(screen.getByText("복귀 미션 고르기")).toBeTruthy();
   expect(screen.getByText(/나갔어요/)).toBeTruthy();
@@ -177,7 +186,7 @@ test("지금 할 일 하나만 먼저 보여 주고 2분 시작을 연결한다"
   expect(require("expo-router").router.push).toHaveBeenLastCalledWith({
     pathname: "/focus/[taskId]", params: { taskId: "a", start: "quick" },
   });
-  fireEvent.press(screen.getByText("다른 할 일 1건 보기"));
+  fireEvent.press(screen.getByRole("button", { name: "할 일 관리" }));
   expect(screen.getByText("다음 할 일")).toBeTruthy();
 });
 
@@ -188,6 +197,33 @@ test("다른 마감이 먼저여도 진행 중인 집중을 첫 카드에서 이
   render(<Home />);
   expect(screen.queryByText("2분 시작")).toBeNull();
   expect(screen.getByText("진행 중인 일")).toBeTruthy();
-  fireEvent.press(screen.getByText("집중 이어서"));
+  fireEvent.press(screen.getByText("집중 계속하기"));
   expect(require("expo-router").router.push).toHaveBeenLastCalledWith("/focus/next");
+});
+
+test.each(["finished", "running"] as const)(
+  "종료 시각이 지난 %s 세션은 완주 인증 화면을 열고 미인증 상태를 유지한다",
+  (status) => {
+    mockData.sessions = [session({ id: "elapsed", taskId: "a", minutes: 2,
+      start: now - 121000, end: now - 1000, status })];
+    render(<Home />);
+    expect(screen.queryByText("집중 계속하기")).toBeNull();
+    expect(screen.queryByText("2분 시작")).toBeNull();
+    fireEvent.press(screen.getByRole("button", { name: "완주 인증하기" }));
+    expect(router.push).toHaveBeenLastCalledWith("/proof/a");
+    expect(mockUpdate).not.toHaveBeenCalled();
+    expect(mockData.tasks[0].completion).toBeUndefined();
+  },
+);
+
+test("취소한 기록만 있는 할 일은 2분 타이머를 새로 시작한다", () => {
+  mockData.sessions = [session({ id: "cancelled", taskId: "a", minutes: 2,
+    start: now - 121000, end: now - 1000, status: "cancelled" })];
+  render(<Home />);
+  expect(screen.queryByText("집중 계속하기")).toBeNull();
+  expect(screen.queryByText("완주 인증하기")).toBeNull();
+  fireEvent.press(screen.getByRole("button", { name: "2분 시작" }));
+  expect(router.push).toHaveBeenLastCalledWith({
+    pathname: "/focus/[taskId]", params: { taskId: "a", start: "quick" },
+  });
 });

@@ -6,7 +6,7 @@ import { characterInfo } from "../src/content/characters";
 import { line } from "../src/content/select";
 import { leaveTrial, stampTrial, trialTasks } from "../src/domain/trial";
 import { CharacterAvatar } from "../src/features/CharacterAvatar";
-import { Button, Card, Label, Page, Title, failure, useClock } from "../src/features/ui";
+import { Button, Card, Label, Page, Title, colors, failure, useClock } from "../src/features/ui";
 import { useScreenAwake } from "../src/services/awake";
 import { useData, update } from "../src/services/store";
 
@@ -32,20 +32,20 @@ export default function Trial() {
   const seconds = Math.max(0, Math.ceil((trial.end - now) / 1000));
   const done = trial.completedAt !== undefined;
   return (
-    <Page tone={done ? "#E1EFE1" : undefined}>
+    <Page>
       <Label>{info.name}와 함께한 첫 체험</Label>
       <Title>{done ? "첫 완료 도장" : "딱 2분만 해봐요"}</Title>
       <Card>
         <View style={{ alignItems: "center" }}><CharacterAvatar info={info} stage={done ? "calm" : "urgent"} size={132} /></View>
         {done ? <>
           <View style={{ alignSelf: "center", alignItems: "center", borderWidth: 3, borderRadius: 12,
-            borderColor: "#135746", paddingVertical: 6, paddingHorizontal: 18, transform: [{ rotate: "-5deg" }] }}>
-            <Text style={{ color: "#135746", fontWeight: "900", fontSize: 24 }}>2분 완주</Text>
-            <Text style={{ color: "#135746" }}>{new Date(trial.end).toLocaleDateString("ko-KR")}</Text>
+            borderColor: colors.success, paddingVertical: 6, paddingHorizontal: 18, transform: [{ rotate: "-5deg" }] }}>
+            <Text style={{ color: colors.success, fontWeight: "900", fontSize: 24 }}>2분 완주</Text>
+            <Text style={{ color: colors.success }}>{new Date(trial.end).toLocaleDateString("ko-KR")}</Text>
           </View>
           <Title>{line(info.tone, "praise", trial.end)}</Title>
         </> : <>
-          <Text style={{ fontSize: 52, fontWeight: "800", textAlign: "center", fontVariant: ["tabular-nums"] }}>
+          <Text style={{ color: colors.text, fontSize: 52, fontWeight: "800", textAlign: "center", fontVariant: ["tabular-nums"] }}>
             {Math.floor(seconds / 60)}:{String(seconds % 60).padStart(2, "0")}
           </Text>
           <Label>{trialTasks[trial.character].step}</Label>
@@ -54,7 +54,7 @@ export default function Trial() {
       {done
         ? <Button title="오늘 해낸 일 보기" onPress={() => void update(leaveTrial)
             .then(() => router.replace({ pathname: "/report", params: { view: "today" } })).catch(failure)} />
-        : <Button secondary title="체험 건너뛰기" onPress={() => void update(leaveTrial).catch(failure)} />}
+        : <Button variant="ghost" title="체험 건너뛰기" onPress={() => void update(leaveTrial).catch(failure)} />}
     </Page>
   );
 }

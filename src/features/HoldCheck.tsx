@@ -1,6 +1,8 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import { AppState, Pressable, Text } from "react-native";
+import { AppState, Pressable, Text, View } from "react-native";
 import { useFocusEffect } from "expo-router";
+import { colors } from "./ui";
+
 export function HoldCheck({
   onComplete,
   disabled,
@@ -38,6 +40,7 @@ export function HoldCheck({
   return (
     <Pressable
       accessibilityRole="button"
+      accessibilityState={{ disabled }}
       disabled={disabled}
       onPressIn={begin}
       onPressOut={reset}
@@ -45,23 +48,21 @@ export function HoldCheck({
         padding: 16,
         borderRadius: 14,
         overflow: "hidden",
-        backgroundColor: "#E7EADD",
+        backgroundColor: colors.surface,
+        borderColor: colors.border,
+        borderWidth: 1,
+        opacity: disabled ? 0.5 : 1,
       }}
     >
-      <Text style={{ fontSize: 16, fontWeight: "700" }}>
+      <Text style={{ color: colors.text, fontSize: 16, fontWeight: "700" }}>
         양심 체크 ·{" "}
         {progress
           ? Math.ceil(3 * (1 - progress)) + "초 남음"
           : "3초 길게 누르기"}
       </Text>
-      <Text
-        style={{
-          height: 4,
-          marginTop: 8,
-          backgroundColor: "#135746",
-          width: `${progress * 100}%`,
-        }}
-      />
+      <View style={{ height: 4, marginTop: 10, borderRadius: 2, backgroundColor: colors.border, overflow: "hidden" }}>
+        <View style={{ height: 4, backgroundColor: colors.primary, width: `${progress * 100}%` }} />
+      </View>
     </Pressable>
   );
 }

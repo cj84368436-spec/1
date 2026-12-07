@@ -26,6 +26,7 @@ import {
   Label,
   Page,
   Title,
+  colors,
   failure,
   goBack,
   row,
@@ -112,10 +113,9 @@ export default function CustomCharacters() {
 
   return (
     <Page>
-      <Label>제발좀해</Label>
       <Title>나만의 캐릭터</Title>
       {!pro ? (
-        <Card tone="#EFE3DA">
+        <Card>
           <Label>
             나만의 캐릭터 만들기·편집은 Pro에 들어 있어요. 사진과 이름, 말투를
             고르면 그 목소리로 잔소리해요.
@@ -149,7 +149,7 @@ export default function CustomCharacters() {
                   width: 120,
                   height: 120,
                   borderRadius: 36,
-                  backgroundColor: "#E4EAE4",
+                  backgroundColor: colors.background,
                   alignItems: "center",
                   justifyContent: "center",
                 }}
@@ -177,11 +177,15 @@ export default function CustomCharacters() {
           <TextInput
             accessibilityLabel="캐릭터 이름"
             placeholder="예: 옆집 아저씨"
+            placeholderTextColor={colors.muted}
             maxLength={12}
             value={name}
             onChangeText={setName}
             style={{
-              backgroundColor: "white",
+              color: colors.text,
+              backgroundColor: colors.background,
+              borderColor: colors.border,
+              borderWidth: 1,
               borderRadius: 14,
               padding: 16,
               fontSize: 17,
@@ -221,17 +225,17 @@ export default function CustomCharacters() {
             >
               <CharacterAvatar info={info} stage="calm" size={48} />
               <View style={{ flex: 1 }}>
-                <Text style={{ fontSize: 17, fontWeight: "700" }}>{info.name}</Text>
+                <Text style={{ color: colors.text, fontSize: 17, fontWeight: "700" }}>{info.name}</Text>
                 <Label>
                   {customTones.find((t) => t.id === custom.tone)?.label ?? "말투"}
                 </Label>
               </View>
-              <Button secondary title="지우기" onPress={() => drop(custom.id)} />
+              <Button variant="ghost" title="지우기" onPress={() => drop(custom.id)} />
             </View>
           );
         })}
       </Card>
-      <Button secondary title="돌아가기" onPress={goBack} />
+      <Button variant="ghost" title="돌아가기" onPress={goBack} />
     </Page>
   );
 }

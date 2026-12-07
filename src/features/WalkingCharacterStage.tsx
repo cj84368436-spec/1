@@ -5,6 +5,7 @@ import {
   Easing,
   Image,
   Pressable,
+  StyleSheet,
   Text,
   View,
   useWindowDimensions,
@@ -12,6 +13,7 @@ import {
 import type { Stage } from "../domain/types";
 import type { CharacterInfo } from "../content/characters";
 import { characterImage } from "../content/characterImages";
+import { colors } from "./theme";
 
 /**
  * 홈 화면 위쪽 '무대'에서 캐릭터가 좌우로 아장아장 걸어 다니며 잔소리를 뱉는 컴포넌트.
@@ -38,24 +40,13 @@ export const stageMotion = {
 /** 할 일이 없을 때는 calm보다 더 느릿하게 산책한다(등록할 거리를 기다리는 속도). */
 const idleMotion = { stride: 12000, hop: 900, hopHeight: 3, lean: 2, pause: 900 };
 
-const toneOf: Record<Stage, string> = {
-  calm: "#E5EFE6",
-  urgent: "#FCEFD8",
-  frenzy: "#FBDED4",
-};
-
-const groundTone: Record<Stage, string> = {
-  calm: "#C3D5C6",
-  urgent: "#E3CDA1",
-  frenzy: "#EBB9A7",
-};
-
-export const walkingStageHeight = 150;
-const figureWidth = 64;
-const figureHeight = 64;
-const edge = 10;
-/** 캐릭터 발끝과 바닥선이 만나는 높이. */
-const groundLine = 9;
+export const walkingStageHeight = 232;
+const figureWidth = 172;
+const figureHeight = 172;
+const edge = 8;
+const groundLine = 18;
+// 기본 전신 PNG에는 발끝 아래 투명 여백이 있다.
+const assetFootInset = 22;
 
 export interface WalkingCharacterStageProps {
   info: CharacterInfo;
@@ -87,7 +78,7 @@ function Figure({ info, stage }: { info: CharacterInfo; stage: Stage }) {
         height: figureHeight,
         lineHeight: figureHeight,
         textAlign: "center",
-        fontSize: 44,
+        fontSize: 100,
       }}
     >
       {info.icon}
@@ -101,7 +92,7 @@ export function WalkingCharacterStage({
   mode = "walk",
   roasts,
 }: WalkingCharacterStageProps) {
-  const { width: windowWidth, fontScale } = useWindowDimensions();
+  const { width: windowWidth } = useWindowDimensions();
   const [measured, setMeasured] = useState(0);
   const [index, setIndex] = useState(0);
   const [reduceMotion, setReduceMotion] = useState(false);
@@ -109,7 +100,7 @@ export function WalkingCharacterStage({
   const width =
     measured || Math.max(220, Math.min(windowWidth, 560) - 48);
   const maxX = Math.max(0, width - figureWidth - edge * 2);
-  const bubbleWidth = Math.min(Math.max(180, width - 16), 340);
+  const bubbleWidth = Math.min(width - 32, 400);
   const walking = mode !== "runaway" && !reduceMotion && maxX > 0;
   const motion = mode === "idle" ? idleMotion : stageMotion[stage];
 
@@ -147,21 +138,23 @@ export function WalkingCharacterStage({
 
   // 좌우로 왕복. 끝에 닿으면 돌아서고(방향 반전), 잠깐 쉬었다가 다시 걷는다.
   useEffect(() => {
+    x.setValue(maxX / 2);
     if (!walking) return;
     let cancelled = false;
     let timer: ReturnType<typeof setTimeout> | undefined;
     let direction: 1 | -1 = 1;
-    x.setValue(0);
+    let duration: number = motion.stride / 2;
     facing.setValue(1);
     const walk = () => {
       if (cancelled) return;
       Animated.timing(x, {
         toValue: direction === 1 ? maxX : 0,
-        duration: motion.stride,
+        duration,
         easing: Easing.linear,
         useNativeDriver: true,
       }).start(({ finished }) => {
         if (cancelled || !finished) return;
+        duration = motion.stride;
         direction = direction === 1 ? -1 : 1;
         facing.setValue(direction);
         if (motion.pause > 0) timer = setTimeout(walk, motion.pause);
@@ -178,9 +171,9 @@ export function WalkingCharacterStage({
 
   // 통통 튀기 + 좌우로 기우뚱. 걷지 않을 때는 세워 둔다.
   useEffect(() => {
-    if (!walking) return;
     hop.setValue(0);
     lean.setValue(0);
+    if (!walking) return;
     const half = Math.max(120, Math.round(motion.hop / 2));
     const bobbing = Animated.loop(
       Animated.sequence([
@@ -242,17 +235,6 @@ export function WalkingCharacterStage({
     ]).start();
   };
 
-  const bubbleAt = (at: number) => {
-    const left = edge + at + figureWidth / 2 - bubbleWidth / 2;
-    return Math.round(
-      Math.min(Math.max(left, 4), Math.max(4, width - bubbleWidth - 4)),
-    );
-  };
-  const bubbleX = x.interpolate({
-    inputRange: [0, Math.max(1, maxX)],
-    outputRange: [bubbleAt(0), bubbleAt(maxX)],
-    extrapolate: "clamp",
-  });
   const hopY = hop.interpolate({
     inputRange: [0, 1],
     outputRange: [0, -motion.hopHeight],
@@ -274,143 +256,37 @@ export function WalkingCharacterStage({
       testID="walking-stage"
       accessible={false}
       onLayout={(e) => setMeasured(Math.round(e.nativeEvent.layout.width))}
-      style={{
-        height: walkingStageHeight + Math.max(0, fontScale - 1) * 80,
-        borderRadius: 22,
-        backgroundColor: mode === "runaway" ? "#EFEFE9" : toneOf[stage],
-        overflow: "hidden",
-      }}
+      style={[styles.stage, mode === "runaway" && styles.emptyStage]}
     >
       {mode === "runaway" ? (
-        <View
-          style={{
-            flex: 1,
-            alignItems: "center",
-            justifyContent: "center",
-            gap: 5,
-            padding: 10,
-          }}
-        >
-          <View
-            style={{
-              width: 48,
-              height: 48,
-              borderRadius: 18,
-              borderWidth: 2,
-              borderStyle: "dashed",
-              borderColor: "#A6A6A0",
-              alignItems: "center",
-              justifyContent: "center",
-            }}
-          >
-            <Text style={{ fontSize: 15, color: "#8A8A84" }}>빈자리</Text>
-          </View>
-          <Text style={{ fontSize: 17, fontWeight: "800", color: "#20312F" }}>
-            {info.name} · 자리 비움
-          </Text>
-          <Text
-            style={{
-              fontSize: 14,
-              lineHeight: 21,
-              color: "#5E5E58",
-              textAlign: "center",
-            }}
-          >
-            복귀 미션을 인증하면 다시 걸어 나와요.
-          </Text>
+        <View style={styles.empty}>
+          <View style={styles.vacancy}><Text style={styles.vacancyText}>빈자리</Text></View>
+          <Text style={styles.absentName}>{info.name} · 자리 비움</Text>
+          <Text style={styles.absentHint}>복귀 미션을 인증하면 다시 걸어 나와요.</Text>
         </View>
       ) : (
         <>
-          <View
-            style={{
-              position: "absolute",
-              left: 14,
-              right: 14,
-              bottom: groundLine,
-              height: 2,
-              borderRadius: 2,
-              backgroundColor: groundTone[stage],
-            }}
-          />
-          <Animated.View
-            pointerEvents="none"
-            style={{
-              position: "absolute",
-              left: edge,
-              bottom: groundLine - 3,
-              width: figureWidth,
-              alignItems: "center",
-              transform: [{ translateX: x }],
-            }}
-          >
-            <View
-              style={{ width: 42, height: 6, borderRadius: 9, backgroundColor: "rgba(32,49,47,0.10)" }}
-            />
+          <View pointerEvents="none" style={styles.floor} />
+          <View style={[styles.bubble, { width: bubbleWidth }]}>
+            <Text accessibilityLiveRegion="polite" style={styles.quote}>{text}</Text>
+            <View pointerEvents="none" style={styles.tail} />
+          </View>
+          <Animated.View pointerEvents="none"
+            style={[styles.shadowTrack, { transform: [{ translateX: x }] }]}>
+            <View style={styles.shadow} />
           </Animated.View>
-          <Animated.View
-            pointerEvents="none"
-            style={{
-              position: "absolute",
-              top: 5,
-              left: 0,
-              width: bubbleWidth,
-              transform: [{ translateX: bubbleX }],
-            }}
-          >
-            <View
-              style={{
-                backgroundColor: "#FFFFFF",
-                borderRadius: 16,
-                borderWidth: 1.5,
-                borderColor: "rgba(32,49,47,0.16)",
-                paddingHorizontal: 12,
-                paddingVertical: 5,
-              }}
-            >
-              <Text
-                accessibilityLiveRegion="polite"
-                style={{ fontSize: 14, lineHeight: 18, color: "#20312F", fontWeight: "600" }}
-                numberOfLines={3}
-              >
-                <Text style={{ color: "#135746", fontWeight: "800" }}>{info.name}　</Text>
-                <Text>{text}</Text>
-              </Text>
-              <View
-                style={{
-                  alignSelf: "center",
-                  width: 10,
-                  height: 10,
-                  marginBottom: -10,
-                  marginTop: -4,
-                  backgroundColor: "#FFFFFF",
-                  borderRightWidth: 1.5,
-                  borderBottomWidth: 1.5,
-                  borderColor: "rgba(32,49,47,0.16)",
-                  transform: [{ rotate: "45deg" }],
-                }}
-              />
-            </View>
-          </Animated.View>
-          <Animated.View
-            style={{
-              position: "absolute",
-              left: edge,
-              bottom: groundLine,
-              width: figureWidth,
-              height: figureHeight,
-              transform: [
-                { translateX: x },
-                { translateY: hopY },
-                { translateY: jumpY },
-                { scaleX: mirror ? facing : 1 },
-                { rotate: tilt },
-              ],
-            }}
-          >
+          <Animated.View style={[styles.figure, {
+            bottom: groundLine - (info.photoUri || !mirror ? 0 : assetFootInset),
+            transform: [
+              { translateX: x }, { translateY: hopY }, { translateY: jumpY },
+              { scaleX: mirror ? facing : 1 }, { rotate: tilt },
+            ],
+          }]}>
             <Pressable
               accessibilityRole="button"
               accessibilityLabel={info.name + " 다른 잔소리 듣기"}
               accessibilityHint="탭하면 말풍선에 다른 잔소리가 나와요."
+              accessibilityValue={{ text }}
               onPress={poke}
               style={{ width: figureWidth, height: figureHeight }}
             >
@@ -422,3 +298,38 @@ export function WalkingCharacterStage({
     </View>
   );
 }
+
+const styles = StyleSheet.create({
+  stage: {
+    minHeight: walkingStageHeight, alignItems: "center", paddingTop: 12,
+    paddingBottom: figureHeight + 7, borderRadius: 24, overflow: "hidden",
+    backgroundColor: colors.primaryTint,
+  },
+  floor: {
+    position: "absolute", bottom: -88, left: "-10%", width: "120%", height: 114,
+    borderTopLeftRadius: "50%", borderTopRightRadius: "50%", backgroundColor: "#DFE9FB",
+  },
+  bubble: {
+    borderRadius: 16, backgroundColor: colors.surface, paddingHorizontal: 15,
+    paddingVertical: 10, alignItems: "center",
+  },
+  quote: { color: colors.text, textAlign: "center", fontSize: 15, fontWeight: "600", lineHeight: 21 },
+  tail: {
+    position: "absolute", bottom: -4, width: 10, height: 10,
+    backgroundColor: colors.surface, transform: [{ rotate: "45deg" }],
+  },
+  shadowTrack: {
+    position: "absolute", left: edge, bottom: groundLine - 3, width: figureWidth, alignItems: "center",
+  },
+  shadow: { width: 65, height: 7, borderRadius: "50%", backgroundColor: "#C4D3EE" },
+  figure: { position: "absolute", left: edge, width: figureWidth, height: figureHeight },
+  emptyStage: { padding: 16, paddingBottom: 16, justifyContent: "center", backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.border },
+  empty: { alignItems: "center", gap: 8 },
+  vacancy: {
+    width: 64, height: 64, borderRadius: 20, alignItems: "center", justifyContent: "center",
+    borderColor: colors.muted, borderWidth: 1, borderStyle: "dashed",
+  },
+  vacancyText: { color: colors.muted, fontSize: 14 },
+  absentName: { fontWeight: "700", color: colors.text, fontSize: 17 },
+  absentHint: { color: colors.muted, fontSize: 14, lineHeight: 21, textAlign: "center" },
+});

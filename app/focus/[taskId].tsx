@@ -9,6 +9,7 @@ import {
   Missing,
   Page,
   Title,
+  colors,
   failure,
   goBack,
   row,
@@ -97,21 +98,22 @@ export default function Focus() {
       <Label>{task.title}</Label>
       <Title>째려보기 집중</Title>
       <Card>
-        <View style={{ alignItems: "center" }}>
+        <View style={{ alignItems: "center", gap: 12 }}>
           <CharacterAvatar
             info={info}
             stage={finished ? "calm" : "frenzy"}
             size={96}
             face="👀"
           />
+          <Text style={{ color: colors.muted, fontSize: 15, lineHeight: 22, textAlign: "center" }}>
+            {info.name} · {finished ? "끝까지 봤어요." : "지켜보고 있어요."}
+            {session && session.exits > 0 ? `　·　이탈 ${session.exits}회` : ""}
+          </Text>
         </View>
-        <Label>
-          {info.name} · {finished ? "끝까지 봤어요." : "지켜보고 있어요."}
-          {session && session.exits > 0 ? `　·　이탈 ${session.exits}회` : ""}
-        </Label>
         <Text
           style={{
             textAlign: "center",
+            color: finished ? colors.success : colors.text,
             fontSize: 56,
             fontWeight: "800",
             fontVariant: ["tabular-nums"],
@@ -157,7 +159,7 @@ export default function Focus() {
           <Button title="집중 시작" onPress={() => void startFocus(task.id, minutes).catch(failure)} />
         </>
       )}
-      <Button secondary title="돌아가기" onPress={goBack} />
+      <Button variant="ghost" title="돌아가기" onPress={goBack} />
     </Page>
   );
 }

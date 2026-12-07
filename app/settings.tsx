@@ -3,7 +3,7 @@ import { Alert, Linking, Platform, StyleSheet, Switch, Text, View } from "react-
 import Picker from "@react-native-community/datetimepicker";
 import Constants from "expo-constants";
 import type { AppDataV2, NotificationSettings } from "../src/domain/types";
-import { accent, Button, Card, goBack, ink, Label, Page, row, Title } from "../src/features/ui";
+import { Button, Card, colors, goBack, Label, Page, row, Title } from "../src/features/ui";
 import { exportBackup, pickBackup, restoreBackup } from "../src/services/backup";
 import { syncCallSchedule } from "../src/services/callSchedule";
 import { permission } from "../src/services/notifications";
@@ -27,7 +27,7 @@ function Toggle({ label, value, disabled, onChange }: {
     <View style={styles.toggle}>
       <Text style={styles.label}>{label}</Text>
       <Switch accessibilityLabel={label} value={value} disabled={disabled}
-        trackColor={{ true: accent }} onValueChange={onChange} />
+        trackColor={{ true: colors.primary, false: colors.border }} onValueChange={onChange} />
     </View>
   );
 }
@@ -122,11 +122,12 @@ export default function Settings() {
 
   return (
     <Page>
+      <View style={{ alignSelf: "flex-start" }}><Button variant="ghost" title="돌아가기" onPress={goBack} /></View>
       <Title>설정</Title>
       <Card>
         <SectionTitle>알림</SectionTitle>
         <Toggle label="기기 알림 받기" value={data.settings.enabled} disabled={busy} onChange={enable} />
-        <Label>기기 알림을 꺼도 홈에서 직접 전화를 걸 수 있어요.</Label>
+        <Text style={styles.note}>기기 알림을 꺼도 홈에서 직접 전화를 걸 수 있어요.</Text>
         <Label>방해 금지 시간</Label>
         <View style={row}>
           <Button secondary title={`시작 ${clock(data.settings.quietStart)}`} disabled={busy} onPress={() => editTime("quietStart")} />
@@ -169,14 +170,14 @@ export default function Settings() {
         <Button secondary title="이메일 문의" onPress={() => void Linking.openURL(`mailto:${contact}`).catch(() => Alert.alert("문의 이메일", contact))} />
         <Text selectable style={styles.contact}>{contact}</Text>
       </Card>
-      <Button secondary title="돌아가기" onPress={goBack} />
     </Page>
   );
 }
 
 const styles = StyleSheet.create({
-  heading: { color: ink, fontSize: 21, fontWeight: "700" },
-  label: { flex: 1, color: ink, fontSize: 16, lineHeight: 24 },
+  note: { color: colors.muted, fontSize: 14, lineHeight: 21 },
+  heading: { color: colors.text, fontSize: 21, fontWeight: "700" },
+  label: { flex: 1, color: colors.text, fontSize: 16, lineHeight: 24 },
   toggle: { flexDirection: "row", gap: 12, alignItems: "center", minHeight: 44 },
-  contact: { color: ink, fontSize: 15, textAlign: "center" },
+  contact: { color: colors.muted, fontSize: 15, textAlign: "center" },
 });

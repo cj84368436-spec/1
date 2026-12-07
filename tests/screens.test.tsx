@@ -1,6 +1,7 @@
 import React from "react";
+import Ionicons from "@expo/vector-icons/Ionicons";
 import { act, fireEvent, render, screen } from "@testing-library/react-native";
-import { Alert, Linking } from "react-native";
+import { Alert, Linking, Platform } from "react-native";
 import { router } from "expo-router";
 import { permission } from "../src/services/notifications";
 import { syncCallSchedule } from "../src/services/callSchedule";
@@ -12,6 +13,8 @@ import CustomCharacters from "../app/characters/custom";
 import Assign from "../app/assign/[taskId]";
 import type { Data } from "../src/domain/types";
 import { emptyData } from "../src/domain/types";
+
+beforeAll(() => Ionicons.loadFont());
 
 jest.mock(
   "react-native-safe-area-context",
@@ -44,7 +47,7 @@ jest.mock("expo-camera", () => ({
   useCameraPermissions: () => [null, async () => ({ granted: true })],
 }));
 jest.mock("@react-navigation/native", () => ({ useIsFocused: () => true }));
-jest.mock("@react-native-community/datetimepicker", () => () => null);
+jest.mock("@react-native-community/datetimepicker", () => require("react-native").View);
 jest.mock("../src/services/notifications", () => ({
   permission: jest.fn(async () => true),
   remind: async () => "n",
@@ -122,6 +125,8 @@ test("첫 저장 전에만 권한을 안내하고 거절해도 팀장 체험에�
   expect(screen.getByText("내일 뭐 맡길래요?")).toBeTruthy();
   expect(screen.getByText(/팀장님은 체험 캐릭터/)).toBeTruthy();
   fireEvent.changeText(screen.getByLabelText("할 일 제목"), "  내일 할 일  ");
+  expect(screen.queryByRole("button", { name: "기타" })).toBeNull();
+  fireEvent.press(screen.getByRole("button", { name: "카테고리·반복 설정" }));
   fireEvent.press(screen.getByText("기타"));
   expect(permission).not.toHaveBeenCalled();
   fireEvent.press(screen.getByText("등록하기"));
@@ -174,6 +179,7 @@ test("편집하면 동일한 할 일에 빠른 마감·반복을 적용하고 �
   expect(screen.getByDisplayValue("서론 쓰기")).toBeTruthy();
   fireEvent.changeText(screen.getByLabelText("할 일 제목"), "결론 쓰기");
   fireEvent.press(screen.getByText("30분 뒤"));
+  fireEvent.press(screen.getByRole("button", { name: "카테고리·반복 설정" }));
   fireEvent.press(screen.getByText("매주"));
   await act(async () => { fireEvent.press(screen.getByText("변경 저장")); });
   expect(mockData.tasks).toHaveLength(1);
@@ -195,19 +201,66 @@ test("예약이 그대로인 편집은 전화 수신·다시 전화 기록을 �
   expect(mockData.tasks[0]).toMatchObject({ called: true, snooze: { at: NOW + 15000 }, title: "수정한 제목" });
 });
 
-test("저녁 7시가 지나면 오늘 저녁 선택을 막고, 이후 등록에는 권한을 다시 묻지 않는다", async () => {
-  jest.setSystemTime(new Date(2026, 11, 2, 19));
+test("밤 10시가 되면 오늘 밤 선택을 막고, 이후 등록에는 권한을 다시 묻지 않는다", async () => {
+  jest.setSystemTime(new Date(2026, 11, 2, 22));
   mockData.settings.prompted = true;
   mockParams = { repeat: "daily" };
   const alert = jest.spyOn(Alert, "alert");
   render(<NewTask />);
-  expect(screen.getByRole("button", { name: "오늘 저녁 7시" })).toBeDisabled();
-  fireEvent.press(screen.getByText("내일 아침 9시"));
+  expect(screen.getByRole("button", { name: "오늘 밤 10시" })).toBeDisabled();
+  fireEvent.press(screen.getByText("내일 오전 9시"));
   fireEvent.changeText(screen.getByLabelText("할 일 제목"), "산책");
   await act(async () => { fireEvent.press(screen.getByText("등록하기")); });
   expect(alert).not.toHaveBeenCalled();
   expect(permission).not.toHaveBeenCalled();
   expect(mockData.tasks.at(-1)).toMatchObject({ repeat: "daily", due: +new Date(2026, 11, 3, 9) });
+});
+
+test.each([
+  ["1시간 뒤", NOW + 3600000],
+  ["오늘 밤 10시", +new Date(2026, 11, 2, 22)],
+] as const)("%s 마감과 카드에서 선택한 담당을 저장한다", async (label, due) => {
+  mockParams = {};
+  mockData.settings.prompted = true;
+  render(<NewTask />);
+  fireEvent.changeText(screen.getByLabelText("할 일 제목"), "원고 쓰기");
+  fireEvent.press(screen.getByText("30분 뒤"));
+  fireEvent.press(screen.getByRole("button", { name: label }));
+  fireEvent.press(screen.getByRole("button", { name: "지도교수님" }));
+  expect(screen.getByText("“오늘 한 문장만 제출해 보죠.”")).toBeTruthy();
+  await act(async () => { fireEvent.press(screen.getByText("등록하기")); });
+  expect(mockData.tasks.at(-1)).toMatchObject({ character: "professor", due });
+});
+
+test.each(["ios", "android"] as const)("직접 선택은 %s 날짜·시간을 확정한 후 마감에 반영한다", async (platform) => {
+  jest.replaceProperty(Platform, "OS", platform);
+  mockParams = {};
+  mockData.settings.prompted = true;
+  render(<NewTask />);
+  fireEvent.changeText(screen.getByLabelText("할 일 제목"), "식물 물 주기");
+  fireEvent.press(screen.getByText("직접 선택"));
+  expect(screen.getByRole("button", { name: "등록하기" })).toBeDisabled();
+
+  const chosen = new Date(2026, 11, 7, 16, 25);
+  const picker = () => screen.getByTestId("deadline-picker");
+  if (platform === "android") {
+    expect(picker().props.mode).toBe("date");
+    fireEvent(picker(), "change", { type: "set" }, new Date(2026, 11, 7));
+    expect(picker().props.mode).toBe("time");
+    fireEvent(picker(), "change", { type: "dismissed" });
+    expect(screen.getByRole("button", { name: "1시간 뒤", selected: true })).toBeTruthy();
+    fireEvent.press(screen.getByText("직접 선택"));
+    fireEvent(picker(), "change", { type: "set" }, new Date(2026, 11, 7));
+    fireEvent(picker(), "change", { type: "set" }, new Date(2026, 11, 2, 16, 25));
+  } else {
+    expect(picker().props.mode).toBe("datetime");
+    fireEvent(picker(), "change", { type: "set" }, chosen);
+    fireEvent.press(screen.getByText("선택 완료"));
+  }
+
+  expect(screen.getByRole("button", { name: "직접 선택", selected: true })).toBeTruthy();
+  await act(async () => { fireEvent.press(screen.getByText("등록하기")); });
+  expect(mockData.tasks.at(-1)?.due).toBe(+chosen);
 });
 
 test("첫 실제 완료는 결제를 띄우지 않고 오늘 해낸 일로 연결한다", async () => {
@@ -227,6 +280,7 @@ test("첫 실제 완료는 결제를 띄우지 않고 오늘 해낸 일로 연�
 test("잠금 캐릭터를 고르면 담당을 바꾸기 전에 해당 캐릭터 샘플을 연다", () => {
   mockParams = {};
   render(<NewTask />);
-  fireEvent.press(screen.getByText("팀장님 🔒"));
+  fireEvent.press(screen.getByRole("button", { name: "팀장님 · 샘플 듣기" }));
+  expect(screen.getByRole("button", { name: "엄마", selected: true })).toBeTruthy();
   expect(router.push).toHaveBeenCalledWith({ pathname: "/characters/sample", params: { character: "boss" } });
 });

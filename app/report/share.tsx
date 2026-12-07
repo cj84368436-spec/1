@@ -1,10 +1,8 @@
 import { useRef, useState } from "react";
 import { Alert, Text, View } from "react-native";
-import { StatusBar } from "expo-status-bar";
-import { characterInfo } from "../../src/content/characters";
 import { useData } from "../../src/services/store";
-import { weeklyMetrics } from "../../src/domain/report";
-import { ShareCard, shareCardData } from "../../src/features/sharing/card";
+import { ShareCard } from "../../src/features/sharing/card";
+import { weeklyPresentation } from "../../src/features/sharing/presentation";
 import {
   captureCard,
   saveImageToLibrary,
@@ -16,6 +14,8 @@ import {
   Button,
   Page,
   goBack,
+  colors,
+  Title,
   row,
   useClock,
 } from "../../src/features/ui";
@@ -27,9 +27,7 @@ export default function Share() {
     [busy, setBusy] = useState(false),
     [saved, setSaved] = useState(false);
   const cardRef = useRef<View>(null);
-  const metrics = weeklyMetrics(data, now);
-  const voice = characterInfo(data, metrics.character?.id ?? "mom").tone;
-  const card = shareCardData(metrics, now, voice);
+  const { card } = weeklyPresentation(data, now);
 
   async function run(work: (uri: string) => Promise<void>) {
     if (busy) return;
@@ -47,16 +45,14 @@ export default function Share() {
   }
 
   return (
-    <Page tone="#152421">
-      <StatusBar style="light" />
-      <Text accessibilityRole="header" style={{ color: "#F7F5ED", fontSize: 32, fontWeight: "800" }}>
-        공유 카드
-      </Text>
+    <Page>
+      <Title>공유 카드</Title>
         <View style={row}>
           {(Object.keys(shareSizes) as ShareRatio[]).map((key) => (
             <Button
               key={key}
               title={shareSizes[key].label}
+              disabled={busy}
               secondary={ratio !== key}
               onPress={() => {
                 setRatio(key);
@@ -89,8 +85,8 @@ export default function Share() {
             })
           }
         />
-        {saved && <Text style={{ color: "white" }}>카드를 만들었어요.</Text>}
-        <Text style={{ color: "#C8D9D0", fontSize: 14 }}>
+        {saved && <Text style={{ color: colors.success }}>카드를 만들었어요.</Text>}
+        <Text style={{ color: colors.muted, fontSize: 14 }}>
           할 일 제목·변명 원문·인증 사진은 공유하지 않아요.
         </Text>
       <Button secondary title="돌아가기" onPress={goBack} />

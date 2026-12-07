@@ -1,5 +1,5 @@
 import React from "react";
-import { Text } from "react-native";
+import { AccessibilityInfo, AppState, Text } from "react-native";
 import { act, fireEvent, render, screen } from "@testing-library/react-native";
 import Layout from "../app/_layout";
 import Call from "../app/call/[taskId]";
@@ -34,13 +34,17 @@ jest.mock("../src/services/store", () => ({
   update: (change: (d: Data) => Data) => mockUpdate(change),
 }));
 
-jest.mock("@react-navigation/native", () => ({ useIsFocused: () => true }));
+jest.mock("@react-navigation/native", () => ({
+  ...jest.requireActual("@react-navigation/native"),
+  useIsFocused: () => true,
+}));
 jest.mock("../src/services/callSchedule", () => ({
   snoozeCall: jest.fn(async () => true),
 }));
 jest.mock("../src/services/awake", () => ({ useScreenAwake: jest.fn() }));
+const mockRingPlayer = { play: jest.fn(), remove: jest.fn() };
 jest.mock("expo-audio", () => ({
-  createAudioPlayer: () => ({ play: jest.fn(), remove: jest.fn() }),
+  createAudioPlayer: () => mockRingPlayer,
   setAudioModeAsync: async () => {},
 }));
 jest.mock("expo-router", () => ({
@@ -103,7 +107,11 @@ test("거절하면 경고 배너와 변명하기 버튼이 뜨고 거절은 한 
 test("받으면 광기 대사가 출력되고 정상 종료에는 거절 경고가 없다", async () => {
   render(<Layout />);
   await screen.findByText("거절");
-  fireEvent.press(screen.getByText("📞 받기"));
+  const onStateChange = jest.mocked(AppState.addEventListener).mock.calls.find(([event]) => event === "change")?.[1];
+  await act(async () => { onStateChange?.("active"); });
+  expect(mockRingPlayer.play).toHaveBeenCalledTimes(1);
+  fireEvent.press(screen.getByRole("button", { name: "받기" }));
+  expect(mockRingPlayer.remove).toHaveBeenCalledTimes(1);
   act(() => jest.advanceTimersByTime(5000));
   expect(screen.getByText(/‘서론 쓰기’ 진행 상황/)).toBeTruthy();
   expect(lines.professor.frenzy.some((s) => screen.queryByText(s, { exact: false }))).toBe(true);
@@ -112,13 +120,22 @@ test("받으면 광기 대사가 출력되고 정상 종료에는 거절 경고�
   expect(screen.queryByText(/^지도교수님 · /)).toBeNull();
 });
 
-test("수신 화면은 남은 초를 갱신하고 한 번에 25분 집중을 연다", async () => {
+test("모션 감소를 사용하면 응답 직후 대사 전체가 보인다", async () => {
+  jest.mocked(AccessibilityInfo.isReduceMotionEnabled).mockResolvedValueOnce(true);
+  render(<Layout />);
+  fireEvent.press(await screen.findByRole("button", { name: "받기" }));
+  expect(lines.professor.frenzy.some(s => screen.queryByText(s, { exact: false }))).toBe(true);
+});
+
+test("수신 화면은 남은 초를 갱신하고 응답 후 25분 집중을 연다", async () => {
   mockData.tasks[0].due = Date.now() + 582000;
   render(<Layout />);
   await screen.findByText("마감 9분 42초 전");
   act(() => jest.advanceTimersByTime(1000));
   expect(screen.getByText("마감 9분 41초 전")).toBeTruthy();
-  fireEvent.press(screen.getByText("지금 25분 집중 시작"));
+  expect(screen.queryByRole("button", { name: "지금 25분 집중 시작" })).toBeNull();
+  fireEvent.press(screen.getByRole("button", { name: "받기" }));
+  fireEvent.press(screen.getByRole("button", { name: "지금 25분 집중 시작" }));
   expect(router.replace).toHaveBeenCalledWith({
     pathname: "/focus/[taskId]", params: { taskId: "a", start: "1" },
   });
@@ -126,7 +143,8 @@ test("수신 화면은 남은 초를 갱신하고 한 번에 25분 집중을 연
 
 test("통화를 5분 미루면 예약한 뒤 이전 화면으로 돌아간다", async () => {
   render(<Layout />);
-  await screen.findByText("5분 뒤 다시 전화");
+  const answer = await screen.findByRole("button", { name: "받기" });
+  fireEvent.press(answer);
   await act(async () => { fireEvent.press(screen.getByText("5분 뒤 다시 전화")); });
   expect(snoozeCall).toHaveBeenCalledWith("a");
   expect(screen.getByText("이전 화면")).toBeTruthy();
@@ -143,7 +161,7 @@ test.each([["엄마", "mom"], ["지도교수님", "professor"], ["팀장님", "b
   mockParams = { character };
   const demo = render(<DemoCall />);
   expect(screen.getByText(name)).toBeTruthy();
-  fireEvent.press(screen.getByText("📞 받기"));
+  fireEvent.press(screen.getByRole("button", { name: "받기" }));
   act(() => jest.advanceTimersByTime(5000));
   expect(lines[character].frenzy.some((s) => screen.queryByText(s, { exact: false }))).toBe(true);
   await act(async () => { fireEvent.press(screen.getByText("2분만 시작")); });

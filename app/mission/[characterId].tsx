@@ -1,5 +1,5 @@
 import { useRef, useState } from "react";
-import { Alert, Image, Text, View } from "react-native";
+import { Alert, Text, View } from "react-native";
 import { router, useLocalSearchParams } from "expo-router";
 import { CameraView, useCameraPermissions } from "expo-camera";
 import { File, Paths } from "expo-file-system";
@@ -20,9 +20,9 @@ import {
   Button,
   Card,
   Label,
-  Missing,
   Page,
   Title,
+  colors,
   failure,
   goBack,
   row,
@@ -125,7 +125,7 @@ export default function Mission() {
   }
 
   return (
-    <Page tone="#E9E4DC">
+    <Page>
       <Label>복귀 미션</Label>
       <Title>{info.name}의 빈자리</Title>
       <Card>
@@ -137,16 +137,16 @@ export default function Mission() {
               borderRadius: 18,
               borderWidth: 2,
               borderStyle: "dashed",
-              borderColor: "#9A9A9A",
+              borderColor: colors.border,
               alignItems: "center",
               justifyContent: "center",
             }}
           >
-            <Text style={{ color: "#8A8A8A", fontWeight: "700" }}>빈자리</Text>
+            <Text style={{ color: colors.muted, fontWeight: "700" }}>빈자리</Text>
           </View>
           <CharacterAvatar info={info} stage="calm" size={56} />
         </View>
-        <Text style={{ fontSize: 17, lineHeight: 26 }}>{farewellFor(info)}</Text>
+        <Text style={{ color: colors.text, fontSize: 17, lineHeight: 26 }}>{farewellFor(info)}</Text>
         <Label>
           작은 미션 하나를 사진 또는 3초 양심 체크로 인증하면 돌아와요. 복귀
           미션은 주간 달성률에는 들어가지 않아요.
@@ -154,8 +154,8 @@ export default function Mission() {
       </Card>
 
       {returned ? (
-        <Card tone="#DCEFE2">
-          <Text style={{ fontSize: 22, fontWeight: "800" }}>
+        <Card>
+          <Text style={{ color: colors.success, fontSize: 22, fontWeight: "800" }}>
             {info.name}이(가) 돌아왔어요
           </Text>
           <Label>{returnLine(info.tone, Date.now())}</Label>
@@ -164,7 +164,7 @@ export default function Mission() {
       ) : mission ? (
         <Card>
           <Label>오늘의 복귀 미션</Label>
-          <Text style={{ fontSize: 22, fontWeight: "800" }}>{mission.title}</Text>
+          <Text style={{ color: colors.text, fontSize: 22, fontWeight: "800" }}>{mission.title}</Text>
           {camera && focused ? (
             <>
               <CameraView
@@ -220,7 +220,7 @@ export default function Mission() {
       )}
 
       <View style={row}>
-        <Button secondary title="홈으로" onPress={goBack} />
+        <Button variant="ghost" title="돌아가기" onPress={goBack} />
       </View>
     </Page>
   );

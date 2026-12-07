@@ -1,5 +1,9 @@
 import { useEffect, useState } from "react";
-import { AppState, StyleSheet, Text, View } from "react-native";
+import {
+  AccessibilityInfo, Animated, AppState, Pressable, ScrollView, StyleSheet, Text, View,
+} from "react-native";
+import { SafeAreaView } from "react-native-safe-area-context";
+import Ionicons from "@expo/vector-icons/Ionicons";
 import { StatusBar } from "expo-status-bar";
 import { useIsFocused } from "@react-navigation/native";
 import { createAudioPlayer, setAudioModeAsync } from "expo-audio";
@@ -7,7 +11,7 @@ import * as Haptics from "expo-haptics";
 import type { CharacterInfo } from "../content/characters";
 import { line } from "../content/select";
 import { CharacterAvatar } from "./CharacterAvatar";
-import { Button, Page, useClock } from "./ui";
+import { useClock } from "./ui";
 
 interface CallProps {
   info: CharacterInfo;
@@ -31,6 +35,26 @@ const openings: Record<CharacterInfo["tone"], (title: string) => string> = {
   ex: t => `‘${t}’ 한다던 거 기억나?`,
 };
 
+function RingControl({ answer = false, label, disabled, onPress }: {
+  answer?: boolean; label: string; disabled?: boolean; onPress: () => void;
+}) {
+  return (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={label}
+      accessibilityState={{ disabled: !!disabled }}
+      disabled={disabled}
+      onPress={onPress}
+      style={({ pressed }) => [styles.ringControl, (pressed || disabled) && styles.dim]}
+    >
+      <View style={[styles.roundButton, answer ? styles.green : styles.red]}>
+        <Ionicons name="call" size={29} color="white" style={!answer && styles.hangUp} />
+      </View>
+      <Text style={styles.controlLabel}>{label}</Text>
+    </Pressable>
+  );
+}
+
 export function IncomingCall({
   info, title, due, startTitle, onStart, onClose, onDecline, onSnooze, busy, demo,
 }: CallProps) {
@@ -38,6 +62,8 @@ export function IncomingCall({
   const focused = useIsFocused();
   const [active, setActive] = useState(AppState.currentState === "active");
   const [answered, setAnswered] = useState(false);
+  const [reduceMotion, setReduceMotion] = useState<boolean | null>(null);
+  const [pulse] = useState(() => new Animated.Value(0));
   const [seed] = useState(Date.now);
   const [visible, setVisible] = useState(0);
   const speech = openings[info.tone](title) + " " + line(info.tone, "frenzy", seed);
@@ -47,6 +73,34 @@ export function IncomingCall({
     const sub = AppState.addEventListener("change", (state) => setActive(state === "active"));
     return () => sub.remove();
   }, []);
+
+  useEffect(() => {
+    let current = true;
+    void AccessibilityInfo.isReduceMotionEnabled().then(value => {
+      if (current) setReduceMotion(value);
+    }).catch(() => {});
+    const sub = AccessibilityInfo.addEventListener("reduceMotionChanged", value => {
+      current = false;
+      setReduceMotion(value);
+    });
+    return () => {
+      current = false;
+      sub.remove();
+    };
+  }, []);
+
+  useEffect(() => {
+    if (answered || !focused || !active || reduceMotion !== false) return;
+    const animation = Animated.loop(Animated.sequence([
+      Animated.timing(pulse, { toValue: 1, duration: 1100, useNativeDriver: true, isInteraction: false }),
+      Animated.timing(pulse, { toValue: 0, duration: 1100, useNativeDriver: true, isInteraction: false }),
+    ]));
+    animation.start();
+    return () => {
+      animation.stop();
+      pulse.setValue(0);
+    };
+  }, [answered, focused, active, reduceMotion, pulse]);
 
   useEffect(() => {
     if (answered || !focused || !active) return;
@@ -69,7 +123,7 @@ export function IncomingCall({
   }, [answered, focused, active]);
 
   useEffect(() => {
-    if (!answered) return;
+    if (!answered || reduceMotion === true) return;
     let count = 0;
     const timer = setInterval(() => {
       count++;
@@ -77,41 +131,117 @@ export function IncomingCall({
       if (count >= speech.length) clearInterval(timer);
     }, 45);
     return () => clearInterval(timer);
-  }, [answered, speech]);
+  }, [answered, speech, reduceMotion]);
 
   return (
-    <Page tone="#153D35">
+    <SafeAreaView style={styles.screen}>
       {focused && <StatusBar style="light" />}
-      <View style={styles.details}>
-        <Text style={styles.muted}>
-          {demo ? "체험 전화" : "제발좀해"} · {answered ? "통화 중" : "수신 전화"}
-        </Text>
-        <CharacterAvatar info={info} stage="frenzy" size={100} />
-        <Text style={styles.name}>{info.name}</Text>
-        <Text style={styles.title}>{title}</Text>
-        <Text style={styles.clock}>
-          {seconds === 0 ? "마감 시간이 됐어요" : `마감 ${Math.floor(seconds / 60)}분 ${seconds % 60}초 전`}
-        </Text>
-        {answered && <Text accessibilityLabel={speech} style={styles.speech}>{speech.slice(0, visible)}</Text>}
-      </View>
-      {!answered && <Button title="📞 받기" disabled={busy} onPress={() => setAnswered(true)} />}
-      {(!demo || answered) && <Button title={startTitle} disabled={busy} onPress={onStart} />}
-      {onSnooze && <Button secondary title="5분 뒤 다시 전화" disabled={busy} onPress={onSnooze} />}
-      <Button
-        secondary
-        title={demo ? "체험 건너뛰기" : answered ? "통화 종료" : "거절"}
-        disabled={busy}
-        onPress={answered ? onClose : onDecline}
-      />
-    </Page>
+      <ScrollView contentContainerStyle={styles.scroll}>
+        <View style={styles.content}>
+          <View style={styles.status}>
+            <View style={[styles.statusDot, answered && styles.green]} />
+            <Text style={styles.statusText}>
+              {demo ? "체험 전화" : "제발좀해"} · {answered ? "통화 중" : "수신 전화"}
+            </Text>
+          </View>
+
+          <View style={styles.details}>
+            <View style={styles.portraitArea}>
+              {!answered && (
+                <Animated.View
+                  style={[styles.halo, {
+                    opacity: pulse.interpolate({ inputRange: [0, 1], outputRange: [0.8, 0.3] }),
+                    transform: [{ scale: pulse.interpolate({ inputRange: [0, 1], outputRange: [1, 1.09] }) }],
+                  }]}
+                />
+              )}
+              <View style={styles.portrait}>
+                <CharacterAvatar info={info} stage="frenzy" size={168} />
+              </View>
+            </View>
+            <Text accessibilityRole="header" style={styles.name}>{info.name}</Text>
+            <Text style={styles.title}>{title}</Text>
+            <Text style={styles.clock}>
+              {seconds === 0 ? "마감 시간이 됐어요" : `마감 ${Math.floor(seconds / 60)}분 ${seconds % 60}초 전`}
+            </Text>
+            {answered && (
+              <View style={styles.bubble}>
+                <Text accessibilityLabel={speech} style={styles.speech}>
+                  {reduceMotion ? speech : speech.slice(0, visible) || "…"}
+                </Text>
+              </View>
+            )}
+          </View>
+
+          {answered ? (
+            <View style={styles.actions}>
+              <Pressable
+                accessibilityRole="button" disabled={busy} accessibilityState={{ disabled: !!busy }}
+                onPress={onStart}
+                style={({ pressed }) => [styles.focusButton, (pressed || busy) && styles.dim]}
+              >
+                <Text style={styles.focusLabel}>{startTitle}</Text>
+              </Pressable>
+              <View style={styles.secondaryActions}>
+                {onSnooze && (
+                  <Pressable
+                    accessibilityRole="button" disabled={busy} accessibilityState={{ disabled: !!busy }}
+                    onPress={onSnooze}
+                    style={({ pressed }) => [styles.secondaryButton, (pressed || busy) && styles.dim]}
+                  >
+                    <Text style={styles.secondaryLabel}>5분 뒤 다시 전화</Text>
+                  </Pressable>
+                )}
+                <Pressable
+                  accessibilityRole="button" disabled={busy} accessibilityState={{ disabled: !!busy }}
+                  onPress={onClose}
+                  style={({ pressed }) => [styles.secondaryButton, (pressed || busy) && styles.dim]}
+                >
+                  <Text style={[styles.secondaryLabel, styles.endLabel]}>{demo ? "체험 건너뛰기" : "통화 종료"}</Text>
+                </Pressable>
+              </View>
+            </View>
+          ) : (
+            <View style={styles.ringActions}>
+              <RingControl label={demo ? "체험 건너뛰기" : "거절"} disabled={busy} onPress={onDecline} />
+              <RingControl answer label="받기" disabled={busy} onPress={() => setAnswered(true)} />
+            </View>
+          )}
+        </View>
+      </ScrollView>
+    </SafeAreaView>
   );
 }
 
 const styles = StyleSheet.create({
-  details: { flex: 1, justifyContent: "center", alignItems: "center", gap: 8 },
-  muted: { color: "#CBE4D4", fontSize: 15 },
-  name: { color: "white", fontSize: 32, fontWeight: "800" },
-  title: { color: "white", fontSize: 20, textAlign: "center", fontWeight: "600", marginVertical: 4 },
-  clock: { color: "white", fontSize: 34, fontWeight: "800", fontVariant: ["tabular-nums"] },
-  speech: { color: "white", fontSize: 21, textAlign: "center", marginTop: 6 },
+  screen: { flex: 1, backgroundColor: "#0F172A" },
+  scroll: { flexGrow: 1, alignItems: "center" },
+  content: { width: "100%", maxWidth: 520, flexGrow: 1, paddingHorizontal: 24, paddingTop: 26, paddingBottom: 28 },
+  status: { alignSelf: "center", flexDirection: "row", alignItems: "center", gap: 8 },
+  statusDot: { width: 7, height: 7, borderRadius: 4, backgroundColor: "#77A1FF" },
+  statusText: { fontSize: 14, fontWeight: "600", color: "#CBD5E1" },
+  details: { flexGrow: 1, width: "100%", alignItems: "center", justifyContent: "center", paddingVertical: 28 },
+  portraitArea: { width: 202, height: 202, alignItems: "center", justifyContent: "center", marginBottom: 16 },
+  portrait: { width: 168, height: 168, borderRadius: 84, overflow: "hidden", backgroundColor: "#263751" },
+  halo: { position: "absolute", width: 186, height: 186, borderRadius: 93, borderWidth: 1, borderColor: "#48628B", backgroundColor: "#1E293B" },
+  name: { color: "#F8FAFC", fontSize: 36, fontWeight: "800", textAlign: "center", letterSpacing: -1 },
+  title: { color: "#E2E8F0", fontSize: 19, fontWeight: "600", textAlign: "center", marginTop: 12 },
+  clock: { color: "#A9C5FF", fontSize: 15, fontWeight: "600", fontVariant: ["tabular-nums"], textAlign: "center", marginTop: 6 },
+  bubble: { alignSelf: "stretch", marginTop: 24, backgroundColor: "#1E293B", borderWidth: 1, borderColor: "#334155", borderRadius: 20, borderTopLeftRadius: 5, padding: 16 },
+  speech: { color: "#F8FAFC", fontSize: 17, lineHeight: 26 },
+  ringActions: { flexDirection: "row", justifyContent: "space-evenly", gap: 12, paddingBottom: 8 },
+  ringControl: { flex: 1, maxWidth: 140, alignItems: "center", gap: 10 },
+  roundButton: { alignItems: "center", justifyContent: "center", width: 68, height: 68, borderRadius: 34 },
+  green: { backgroundColor: "#16A34A" },
+  red: { backgroundColor: "#FF4D4F" },
+  hangUp: { transform: [{ rotate: "135deg" }] },
+  controlLabel: { color: "#F8FAFC", fontSize: 15, fontWeight: "600", textAlign: "center" },
+  actions: { width: "100%", gap: 8 },
+  focusButton: { minHeight: 52, borderRadius: 14, alignItems: "center", justifyContent: "center", backgroundColor: "#2B6CF6", padding: 12 },
+  focusLabel: { color: "white", fontWeight: "700", fontSize: 17, textAlign: "center" },
+  secondaryActions: { flexDirection: "row", flexWrap: "wrap", justifyContent: "center", gap: 8 },
+  secondaryButton: { flexGrow: 1, minHeight: 48, justifyContent: "center", alignItems: "center", paddingHorizontal: 12, paddingVertical: 8, borderRadius: 14, backgroundColor: "#1E293B" },
+  secondaryLabel: { color: "#E2E8F0", fontSize: 15, fontWeight: "600", textAlign: "center" },
+  endLabel: { color: "#FF9D9E" },
+  dim: { opacity: 0.65 },
 });
