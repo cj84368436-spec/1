@@ -1,10 +1,13 @@
 import { useRef, useState } from "react";
 import { router } from "expo-router";
 import { characterInfo } from "../../src/content/characters";
+import { withJosa } from "../../src/content/josa";
 import { line } from "../../src/content/select";
-import { recordEvent } from "../../src/domain/state";
+import { isRunaway, recordEvent } from "../../src/domain/state";
 import { IncomingCall } from "../../src/features/IncomingCall";
-import { failure, goBack, Missing, useBanner, useTask } from "../../src/features/ui";
+import {
+  Button, Card, Label, Page, Title, failure, goBack, Missing, useBanner, useTask,
+} from "../../src/features/ui";
 import { snoozeCall } from "../../src/services/callSchedule";
 import { useData, update } from "../../src/services/store";
 
@@ -17,6 +20,21 @@ export default function Call() {
 
   if (!task || task.completion) return <Missing />;
   const info = characterInfo(data, task.character);
+  // 가출한 캐릭터는 자리에 없으므로 전화도 받을 수 없다(홈 무대·복귀 미션과 같은 상태).
+  if (isRunaway(data, task.character))
+    return <Page>
+      <Label>{task.title}</Label>
+      <Title>지금은 전화를 받을 수 없어요</Title>
+      <Card>
+        <Label>
+          {withJosa(info.name, "은/는")} 자리를 비웠어요. 복귀 미션을 인증하면 다시 전화해요.
+        </Label>
+      </Card>
+      <Button title="복귀 미션 가기" onPress={() => router.replace({
+        pathname: "/mission/[characterId]", params: { characterId: task.character },
+      })} />
+      <Button variant="ghost" title="홈으로" onPress={goBack} />
+    </Page>;
 
   function decline() {
     if (!task) return;

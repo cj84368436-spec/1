@@ -168,6 +168,22 @@ test("가출한 캐릭터는 홈에 빈자리 카드로 남고 복귀 미션으�
   expect(screen.queryByLabelText("지도교수님 다른 잔소리 듣기")).toBeNull();
 });
 
+test("가출한 캐릭터를 맡은 할 일은 채찍질 대신 복귀 미션으로 바뀐다", () => {
+  mockData = {
+    ...mockData,
+    characterStates: [
+      { characterId: "professor", failures: 2, runawayAt: now - 1000 },
+    ],
+  };
+  render(<Home />);
+  fireEvent.press(screen.getByLabelText("서론 쓰기 더보기"));
+  expect(screen.queryByText("지금 채찍질")).toBeNull();
+  fireEvent.press(screen.getByText("복귀 미션"));
+  expect(router.push).toHaveBeenLastCalledWith({
+    pathname: "/mission/[characterId]", params: { characterId: "professor" },
+  });
+});
+
 test("기기 알림과 할 일 자동 전화가 꺼져도 직접 전화할 수 있다", () => {
   mockData.settings.enabled = false;
   mockData.tasks[0].callsMuted = true;

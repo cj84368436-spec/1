@@ -22,32 +22,50 @@ import {
 import { HoldCheck } from "../../src/features/HoldCheck";
 import { Proof } from "../../src/domain/types";
 import { complete } from "../../src/domain/rules";
+import { isRunaway } from "../../src/domain/state";
 import { useData, update, snapshot } from "../../src/services/store";
 import { cancel } from "../../src/services/notifications";
 import { syncCallSchedule } from "../../src/services/callSchedule";
 import { characterInfo, type CharacterInfo } from "../../src/content/characters";
+import { withJosa } from "../../src/content/josa";
 import { line } from "../../src/content/select";
 import { CharacterAvatar } from "../../src/features/CharacterAvatar";
 
-function Celebration({ info, at }: { info: CharacterInfo; at: number }) {
+function Celebration({ info, at, away = false }: { info: CharacterInfo; at: number; away?: boolean }) {
   const jump = useRef(new Animated.Value(0)).current;
   useEffect(() => {
+    if (away) return;
     const animation = Animated.sequence([
       Animated.timing(jump, { toValue: -28, duration: 180, useNativeDriver: true }),
       Animated.spring(jump, { toValue: 0, friction: 4, useNativeDriver: true }),
     ]);
     animation.start();
     return () => animation.stop();
-  }, [jump]);
+  }, [jump, away]);
 
   return (
     <View style={{ gap: 16, alignItems: "center", paddingTop: 32, paddingBottom: 12 }}>
-      <Animated.View style={{ transform: [{ translateY: jump }] }}>
-        <CharacterAvatar info={info} stage="calm" size={132} />
-      </Animated.View>
-      <Label>{info.name}</Label>
+      {away ? (
+        <View
+          accessible
+          accessibilityLabel={`${info.name} 자리 비움`}
+          style={{
+            width: 120, height: 120, borderRadius: 60, borderWidth: 2, borderStyle: "dashed",
+            borderColor: colors.border, alignItems: "center", justifyContent: "center",
+          }}
+        >
+          <Text style={{ color: colors.muted, fontWeight: "700" }}>빈자리</Text>
+        </View>
+      ) : (
+        <Animated.View style={{ transform: [{ translateY: jump }] }}>
+          <CharacterAvatar info={info} stage="calm" size={132} />
+        </Animated.View>
+      )}
+      <Label>{away ? info.name + " · 자리 비움" : info.name}</Label>
       <Text accessibilityRole="header" style={{ color: colors.text, fontSize: 30, lineHeight: 42, fontWeight: "800", textAlign: "center" }}>
-        {line(info.id, "praise", at, info.tone)}
+        {away
+          ? `${withJosa(info.name, "은/는")} 아직 자리에 없어요. 그래도 하나 끝냈어요.`
+          : line(info.id, "praise", at, info.tone)}
       </Text>
     </View>
   );
@@ -139,7 +157,7 @@ export default function ProofScreen() {
     return (
       <Page>
         <Text style={{ color: colors.success, fontSize: 16, fontWeight: "700" }}>{task.title} · 완료</Text>
-        <Celebration info={info} at={reward} />
+        <Celebration info={info} at={reward} away={isRunaway(data, task.character)} />
         <Button title="오늘 해낸 일 보기" onPress={() => router.replace({
           pathname: "/report", params: { view: "today" },
         })} />

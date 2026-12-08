@@ -154,6 +154,7 @@ export default function Home() {
 
   function taskActions(task: Task) {
     const expired = needsReassign(data, task, now);
+    const away = isRunaway(data, task.character);
     return (
       <View style={styles.actions}>
         <Label>{task.category} · {deadlineTime.format(task.due)} 마감</Label>
@@ -163,7 +164,11 @@ export default function Home() {
         <View style={row}>
           {expired
             ? <Button secondary title="담당 변경" onPress={() => router.push("/assign/" + task.id)} />
-            : <Button secondary title="지금 채찍질" onPress={() => router.push("/call/" + task.id)} />}
+            : away
+              ? <Button secondary title="복귀 미션" onPress={() => router.push({
+                pathname: "/mission/[characterId]", params: { characterId: task.character },
+              })} />
+              : <Button secondary title="지금 채찍질" onPress={() => router.push("/call/" + task.id)} />}
           <Button secondary title="집중 타이머" onPress={() => router.push("/focus/" + task.id)} />
           <Button secondary title="완료 인증" onPress={() => router.push("/proof/" + task.id)} />
           <Button secondary title="변명 변기통" onPress={() => router.push({

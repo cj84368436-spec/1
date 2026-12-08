@@ -263,6 +263,31 @@ test.each(["ios", "android"] as const)("직접 선택은 %s 날짜·시간을 �
   expect(mockData.tasks.at(-1)?.due).toBe(+chosen);
 });
 
+test("웹에서는 직접 선택 입력을 열어 둔 채로도 현재 시각으로 바로 등록할 수 있다", () => {
+  jest.replaceProperty(Platform, "OS", "web");
+  mockParams = {};
+  mockData.settings.prompted = true;
+  render(<NewTask />);
+  fireEvent.changeText(screen.getByLabelText("할 일 제목"), "웹 바로 등록");
+  fireEvent.press(screen.getByText("직접 선택"));
+  expect(screen.getByRole("button", { name: "등록하기" })).not.toBeDisabled();
+});
+
+test("가출한 캐릭터의 할 일을 끝내면 빈자리로 축하하고 돌아오라고 하지 않는다", async () => {
+  mockData.characterStates = [
+    { characterId: "professor", failures: 2, runawayAt: NOW - 1000 },
+  ];
+  mockData.tasks = [{ ...task({ id: "away", character: "professor" }), completion: undefined }];
+  mockParams = { taskId: "away" };
+  mockData.sessions = [{ id: "quick", taskId: "away", minutes: 2, start: NOW - 120000,
+    end: NOW, status: "finished", exits: 0, warn: false }];
+  render(<Proof />);
+  await act(async () => { fireEvent.press(screen.getByText("집중 완주로 인증")); });
+  act(() => jest.advanceTimersByTime(2000));
+  expect(screen.getByText(/아직 자리에 없어요/)).toBeTruthy();
+  expect(screen.queryByText("지도교수님 · 자리 비움")).toBeTruthy();
+});
+
 test("첫 실제 완료는 결제를 띄우지 않고 오늘 해낸 일로 연결한다", async () => {
   mockData = emptyData();
   mockData.tasks = [task({ id: "b" })];

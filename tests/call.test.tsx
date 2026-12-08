@@ -141,6 +141,21 @@ test("수신 화면은 남은 초를 갱신하고 응답 후 25분 집중을 연
   });
 });
 
+test("가출한 캐릭터의 할 일은 전화 대신 복귀 미션으로 안내한다", async () => {
+  mockData.characterStates = [
+    { characterId: "professor", failures: 2, runawayAt: Date.now() - 1000 },
+  ];
+  render(<Layout />);
+  await screen.findByText("지금은 전화를 받을 수 없어요");
+  expect(screen.getByText(/자리를 비웠어요/)).toBeTruthy();
+  expect(screen.queryByRole("button", { name: "받기" })).toBeNull();
+  expect(screen.queryByText(/^지도교수님 · /)).toBeNull();
+  fireEvent.press(screen.getByRole("button", { name: "복귀 미션 가기" }));
+  expect(router.replace).toHaveBeenCalledWith({
+    pathname: "/mission/[characterId]", params: { characterId: "professor" },
+  });
+});
+
 test("통화를 5분 미루면 예약한 뒤 이전 화면으로 돌아간다", async () => {
   render(<Layout />);
   const answer = await screen.findByRole("button", { name: "받기" });
