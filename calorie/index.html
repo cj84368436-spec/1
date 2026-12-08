@@ -30,17 +30,6 @@
     <noscript> You need to enable JavaScript to run this app. </noscript>
     <!-- The root element for your Expo app. -->
     <div id="root"></div>
-    <script id="calorie-boot-base">
-      // /1/calorie/ 하위 경로로 열어도 앱은 루트 기준 경로(/)에서 시작하게 맞춘다.
-      (function () {
-        var base = "/1/calorie";
-        if (location.pathname.indexOf(base) === 0) {
-          var rest = location.pathname.slice(base.length) || "/";
-          window.__caloriePath = rest + location.search + location.hash;
-          history.replaceState(history.state, "", "/");
-        }
-      })();
-    </script>
     <style id="preview-boot-style">
       #preview-boot {
         position: fixed; inset: 0; z-index: 9; display: flex; flex-direction: column;
@@ -62,6 +51,17 @@
       <div class="label">칼로리 불러오는 중…</div>
       <div class="hint">로딩이 오래 걸리면 새로고침해 주세요.</div>
     </div>
+    <script id="calorie-boot-base">
+      // /1/calorie/ 하위 경로로 열어도 앱은 루트 기준 경로(/)에서 시작하게 맞춘다.
+      (function () {
+        var base = "/1/calorie";
+        if (location.pathname.indexOf(base) === 0) {
+          var rest = location.pathname.slice(base.length) || "/";
+          window.__caloriePath = rest + location.search + location.hash;
+          history.replaceState(history.state, "", "/");
+        }
+      })();
+    </script>
     <script>
       (function () {
         var root = document.getElementById("root");
@@ -87,6 +87,6 @@
       })();
     </script>
 
-  <script src="/1/calorie/_expo/static/js/web/__expo-metro-runtime-b6df207378fad70f7d5676de945fdb11.js" defer></script><script src="/1/calorie/_expo/static/js/web/__common-f64d4544758387ac98a1f1612d5d04c9.js" defer></script><script src="/1/calorie/_expo/static/js/web/app-2.js" defer></script>
+  <script src="/1/calorie/_expo/static/js/web/__expo-metro-runtime-b6df207378fad70f7d5676de945fdb11.js" defer></script><script src="/1/calorie/_expo/static/js/web/__common-7d08cdca546858f7f81b5361a3b6b0a9.js" defer></script><script src="/1/calorie/_expo/static/js/web/app.js" defer></script>
 </body>
 </html>
