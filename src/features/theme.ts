@@ -14,7 +14,7 @@ export const colors = {
 
 /** 웹은 글꼴을 지정하지 않으면 숫자만 명조(Times New Roman)로 떨어진다. */
 export const fontStack =
-  "'Pretendard', -apple-system, BlinkMacSystemFont, 'Apple SD Gothic Neo', 'Malgun Gothic', 'Noto Sans KR', 'Segoe UI', Roboto, Helvetica, Arial, 'Liberation Sans', system-ui, sans-serif";
+  "'Pretendard', -apple-system, BlinkMacSystemFont, 'Apple SD Gothic Neo', 'Malgun Gothic', 'Noto Sans KR', 'Liberation Sans', 'Segoe UI', Roboto, Helvetica, Arial, sans-serif";
 
 /** 큰 숫자(타이머·달성률)에 붙이는 글꼴. 네이티브는 시스템 글꼴을 그대로 쓴다. */
 export const numericFont = Platform.OS === "web" ? { fontFamily: fontStack } : {};
