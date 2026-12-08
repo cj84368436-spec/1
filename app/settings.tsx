@@ -2,12 +2,14 @@ import { useRef, useState } from "react";
 import { Alert, Linking, Platform, StyleSheet, Switch, Text, View } from "react-native";
 import Picker from "@react-native-community/datetimepicker";
 import Constants from "expo-constants";
+import { router } from "expo-router";
 import type { AppDataV2, NotificationSettings } from "../src/domain/types";
 import { Button, Card, colors, goBack, Label, Page, row, Title } from "../src/features/ui";
+import { WebTimeInput } from "../src/features/WebDateTimeInput";
 import { exportBackup, pickBackup, restoreBackup } from "../src/services/backup";
 import { syncCallSchedule } from "../src/services/callSchedule";
 import { permission } from "../src/services/notifications";
-import { update, useData } from "../src/services/store";
+import { reset, update, useData } from "../src/services/store";
 
 type QuietKey = "quietStart" | "quietEnd";
 const contact = "cjen8436@gmail.com";
@@ -27,7 +29,11 @@ function Toggle({ label, value, disabled, onChange }: {
     <View style={styles.toggle}>
       <Text style={styles.label}>{label}</Text>
       <Switch accessibilityLabel={label} value={value} disabled={disabled}
-        trackColor={{ true: colors.primary, false: colors.border }} onValueChange={onChange} />
+        trackColor={{ true: colors.primary, false: colors.border }}
+        thumbColor={colors.surface} ios_backgroundColor={colors.border}
+        // 웹(react-native-web)은 켜졌을 때 손잡이 색을 activeThumbColor로 그린다.
+        {...(Platform.OS === "web" ? { activeThumbColor: colors.surface } : {}) as object}
+        onValueChange={onChange} />
     </View>
   );
 }
@@ -99,12 +105,33 @@ export default function Settings() {
     setEditing(key);
   }
 
-  function finishTime(date: Date, key: QuietKey) {
+  function saveTime(minutes: number, key: QuietKey) {
     setEditing(null);
-    const minutes = date.getHours() * 60 + date.getMinutes();
     const other = key === "quietStart" ? data.settings.quietEnd : data.settings.quietStart;
     if (minutes === other) return Alert.alert("시작과 종료 시간을 다르게 골라 주세요");
     void changeSettings({ [key]: minutes });
+  }
+
+  function finishTime(date: Date, key: QuietKey) {
+    saveTime(date.getHours() * 60 + date.getMinutes(), key);
+  }
+
+  function resetAll() {
+    Alert.alert(
+      "앱 데이터를 초기화할까요?",
+      "할 일·완료 기록·캐릭터 진행이 처음으로 돌아가요. 스토어에서 산 캐릭터와 Pro는 그대로 남아요. 이전 데이터는 기기에 백업해 둡니다.",
+      [
+        { text: "취소", style: "cancel" },
+        {
+          text: "초기화",
+          style: "destructive",
+          onPress: () => void run(async () => {
+            await reset();
+            router.replace("/onboarding");
+          }, "초기화하지 못했어요"),
+        },
+      ],
+    );
   }
 
   async function restore() {
@@ -133,7 +160,11 @@ export default function Settings() {
           <Button secondary title={`시작 ${clock(data.settings.quietStart)}`} disabled={busy} onPress={() => editTime("quietStart")} />
           <Button secondary title={`종료 ${clock(data.settings.quietEnd)}`} disabled={busy} onPress={() => editTime("quietEnd")} />
         </View>
-        {editing && <>
+        {editing && (Platform.OS === "web" ? <View style={styles.webPicker}>
+          <WebTimeInput label={editing === "quietStart" ? "방해 금지 시작 시간" : "방해 금지 종료 시간"}
+            minutes={data.settings[editing]} onChange={(minutes) => saveTime(minutes, editing)} />
+          <Button variant="ghost" title="닫기" onPress={() => setEditing(null)} />
+        </View> : <>
           <Picker value={time} mode="time" is24Hour display={Platform.OS === "ios" ? "spinner" : "default"}
             onChange={(event, date) => {
               if (event.type !== "set" || !date) return setEditing(null);
@@ -141,7 +172,7 @@ export default function Settings() {
               else finishTime(date, editing);
             }} />
           {Platform.OS === "ios" && <Button title="시간 저장" onPress={() => finishTime(time, editing)} />}
-        </>}
+        </>)}
         <Label>하루 최대 전화 횟수</Label>
         <View style={row}>
           {([3, 5, null] as const).map((limit) => <Button key={limit ?? "unlimited"}
@@ -165,6 +196,13 @@ export default function Settings() {
         <Button secondary title="백업 파일 복원" disabled={busy} onPress={() => void run(restore, "복원하지 못했어요. 현재 기록은 그대로예요.")} />
       </Card>
       <Card>
+        <SectionTitle>캐릭터·데이터</SectionTitle>
+        <Label>담당 캐릭터는 할 일마다 따로 정해져요. 할 일을 수정해 담당을 바꾸거나, 스토어에서 새 캐릭터를 열 수 있어요.</Label>
+        <Button secondary title="캐릭터 둘러보기" onPress={() => router.push("/store")} />
+        <Button secondary title="앱 데이터 초기화" disabled={busy} onPress={resetAll} />
+        <Text style={styles.note}>초기화하면 할 일·기록이 처음으로 돌아가고, 이전 데이터는 기기에 백업해 둬요.</Text>
+      </Card>
+      <Card>
         <SectionTitle>앱 정보</SectionTitle>
         <Label>버전 {Constants.expoConfig?.version ?? require("../app.json").expo.version}</Label>
         <Button secondary title="이메일 문의" onPress={() => void Linking.openURL(`mailto:${contact}`).catch(() => Alert.alert("문의 이메일", contact))} />
@@ -180,4 +218,5 @@ const styles = StyleSheet.create({
   label: { flex: 1, color: colors.text, fontSize: 16, lineHeight: 24 },
   toggle: { flexDirection: "row", gap: 12, alignItems: "center", minHeight: 44 },
   contact: { color: colors.muted, fontSize: 15, textAlign: "center" },
+  webPicker: { gap: 8 },
 });

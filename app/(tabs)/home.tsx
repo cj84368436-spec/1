@@ -6,6 +6,7 @@ import { File } from "expo-file-system";
 import { useData, update } from "../../src/services/store";
 import { remove, stage, uncomplete } from "../../src/domain/rules";
 import { characterInfo } from "../../src/content/characters";
+import { josa, withJosa } from "../../src/content/josa";
 import { linesFor } from "../../src/content/select";
 import { idleLines } from "../../src/content/lines";
 import { WalkingCharacterStage } from "../../src/features/WalkingCharacterStage";
@@ -29,6 +30,7 @@ import {
   row,
   useClock,
 } from "../../src/features/ui";
+import { numericFont } from "../../src/features/theme";
 
 const moods = { calm: "평온", urgent: "조급", frenzy: "광기" };
 
@@ -70,7 +72,9 @@ export default function Home() {
   const first = tasks.find(t => t.id === running?.taskId) ?? tasks[0];
   const others = tasks.filter(t => t !== first);
   const runaways = runawayCharacters(data);
+  const firstInfo = first ? characterInfo(data, first.character) : undefined;
   // 대표 할 일의 담당을 무대에 세우고 가출 중이면 빈자리를 보여 준다.
+  const firstRunaway = first ? isRunaway(data, first.character) : false;
   const roamTask = first && !isRunaway(data, first.character) ? first : undefined;
   const roamId =
     roamTask?.character ??
@@ -103,7 +107,7 @@ export default function Home() {
   const drop = (t: Task) =>
     Alert.alert(
       "할 일을 지울까요?",
-      `"${t.title}" 을(를) 지우면 그 집중·완료·대출 기록도 함께 사라져요.`,
+      `"${t.title}"${josa(t.title, "을/를")} 지우면 그 집중·완료·대출 기록도 함께 사라져요.`,
       [
         { text: "취소", style: "cancel" },
         {
@@ -133,7 +137,7 @@ export default function Home() {
   const undo = (t: Task) =>
     Alert.alert(
       "완료를 취소할까요?",
-      `"${t.title}" 을(를) 다시 할 일로 되돌려요. 이미 남긴 인증은 지워져요.`,
+      `"${t.title}"${josa(t.title, "을/를")} 다시 할 일로 되돌려요. 이미 남긴 인증은 지워져요.`,
       [
         { text: "취소", style: "cancel" },
         {
@@ -180,11 +184,13 @@ export default function Home() {
   const updates = missing.length + runaways.length + (loan && loanTask ? 1 : 0);
   return (
     <Page floating={
+      drawerOpen ? undefined : (
       <Pressable accessibilityRole="button" accessibilityLabel="할 일 등록"
         onPress={() => router.push("/tasks/new")}
         style={({ pressed }) => [styles.add, pressed && styles.pressed]}>
         <Ionicons name="add" size={28} color={colors.surface} />
       </Pressable>
+      )
     }>
       <View style={styles.between}>
         <View style={styles.streak}>
@@ -219,9 +225,9 @@ export default function Home() {
             </Text>
           </View>
           <View style={row}>
-            <Text style={styles.badge}>{roam.name}</Text>
-            <Text style={[styles.badge, { color: stage(first.due, now) === "frenzy" ? colors.danger : colors.text }]}>
-              {moods[stage(first.due, now)]}
+            <Text style={styles.badge}>{firstInfo?.name}</Text>
+            <Text style={[styles.badge, { color: firstRunaway || stage(first.due, now) === "frenzy" ? colors.danger : colors.text }]}>
+              {firstRunaway ? "자리 비움" : moods[stage(first.due, now)]}
             </Text>
           </View>
           <Button {...focusAction(first.id)} />
@@ -253,7 +259,7 @@ export default function Home() {
                 style={styles.taskRow}>
                 <View style={styles.taskLabel}>
                   <Text style={styles.drawerTitle}>{task.title}</Text>
-                  <Text style={styles.secondary}>{characterInfo(data, task.character).name} · {deadlineTime.format(task.due)}</Text>
+                  <Text style={styles.secondary}>{characterInfo(data, task.character).name}{isRunaway(data, task.character) ? " · 자리 비움" : ""} · {deadlineTime.format(task.due)}</Text>
                 </View>
                 <Ionicons name="ellipsis-horizontal" size={21} color={colors.muted} />
               </Pressable>
@@ -276,7 +282,7 @@ export default function Home() {
             const mission = activeMission(data, state.characterId);
             return (
               <View key={"runaway-" + state.characterId} style={styles.section}>
-                <Text style={styles.drawerTitle}>{info.name}이(가) 나갔어요</Text>
+                <Text style={styles.drawerTitle}>{withJosa(info.name, "이/가")} 나갔어요</Text>
                 <Label>{farewellFor(info)}</Label>
                 <Label>{mission ? "복귀 미션 · " + mission.title : "작은 미션 하나만 인증하면 돌아와요."}</Label>
                 <Button secondary title={mission ? "복귀 미션 인증하기" : "복귀 미션 고르기"}
@@ -300,6 +306,7 @@ export default function Home() {
             ))}
           </View>
           <Button secondary title="오늘 반복" onPress={() => router.push({ pathname: "/tasks/new", params: { repeat: "daily" } })} />
+          <Button title="새 할 일 등록" onPress={() => router.push("/tasks/new")} />
         </View>}
       </View>
     </Page>
@@ -316,7 +323,7 @@ const styles = StyleSheet.create({
   title: { fontSize: 28, fontWeight: "800", letterSpacing: -0.8, color: colors.text },
   countdown: { flexDirection: "row", flexWrap: "wrap", alignItems: "baseline", gap: 7 },
   deadlineLabel: { fontSize: 14, fontWeight: "600", color: colors.muted },
-  time: { fontSize: 23, fontWeight: "700", letterSpacing: -0.6, fontVariant: ["tabular-nums"], color: colors.text },
+  time: { ...numericFont, fontSize: 23, fontWeight: "700", letterSpacing: -0.6, fontVariant: ["tabular-nums"], color: colors.text },
   badge: { borderRadius: 9, overflow: "hidden", backgroundColor: colors.background, paddingVertical: 4, paddingHorizontal: 9, fontSize: 13, fontWeight: "600", color: colors.text },
   actions: { gap: 10, borderTopWidth: 1, borderColor: colors.border, paddingTop: 12 },
   drawer: { borderWidth: 1, borderColor: colors.border, backgroundColor: colors.surface, borderRadius: 16, overflow: "hidden" },

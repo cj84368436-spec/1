@@ -11,6 +11,7 @@ import { canBorrow, borrowRefusalText, loanForTask } from "../../src/domain/loan
 import { recordEvent } from "../../src/domain/state";
 import { excuseReplies, interestLines } from "../../src/content/excuses";
 import { characterInfo } from "../../src/content/characters";
+import { minuteText } from "../../src/features/time";
 import { CharacterAvatar } from "../../src/features/CharacterAvatar";
 import {
   Button,
@@ -76,7 +77,7 @@ export default function Excuse() {
           <CharacterAvatar info={info} stage="frenzy" size={56} />
           <View style={{ flex: 1 }}>
             <Text style={{ color: colors.text, fontSize: 18, fontWeight: "700" }}>{info.name}</Text>
-            <Text style={{ color: colors.muted, fontSize: 14 }}>{new Date(task.due).toLocaleString("ko-KR")} 마감</Text>
+            <Text style={{ color: colors.muted, fontSize: 14 }}>{minuteText(task.due)} 마감</Text>
           </View>
         </View>
         {source === "notification" && (

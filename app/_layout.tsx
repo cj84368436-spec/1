@@ -1,3 +1,5 @@
+import "../src/services/webFont";
+import "../src/services/alertWeb";
 import React, { useCallback, useEffect, useState } from "react";
 import { DefaultTheme, ThemeProvider } from "@react-navigation/native";
 import { StatusBar } from "expo-status-bar";

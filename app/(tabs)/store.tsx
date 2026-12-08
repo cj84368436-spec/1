@@ -63,11 +63,20 @@ export default function Store() {
     };
   }, [attempt]);
 
-  const price = (id: string) =>
-    products.find((p) => p.id === id)?.priceLabel ?? "스토어 가격";
+  const productOf = (id: string) => products.find((p) => p.id === id);
+  /** 스토어가 실제 가격을 못 준 상태(연결 실패·미등록)에서는 가짜 가격을 보여 주지 않는다. */
+  const price = (id: string) => {
+    const label = productOf(id)?.priceLabel?.trim();
+    return label && label !== "스토어 가격" ? label : undefined;
+  };
+  const planTitle = (name: string, id: string) => {
+    const label = price(id);
+    return label ? `${name} · ${label}` : name;
+  };
   const available = (id: string) =>
     !busy && !loading && mode === "ready" && products.some((p) => p.id === id);
   const pro = hasPro(data.entitlements, now);
+  const storeReady = !loading && mode === "ready";
 
   async function buy(id: string) {
     if (busy) return;
@@ -158,7 +167,7 @@ export default function Store() {
           <View style={styles.section}>
             <Text style={styles.kicker}>멤버십</Text>
             <Text accessibilityRole="header" style={styles.proTitle}>{proCopy.title}</Text>
-            <Text style={styles.note}>{pro ? "Pro 활성" : "구독 중 사용"}</Text>
+            <Text style={styles.note}>{pro ? "Pro 활성" : "무료 플랜 이용 중"}</Text>
           </View>
           {proCopy.benefits.map(benefit => (
             <View key={benefit} style={styles.benefit}>
@@ -168,17 +177,23 @@ export default function Store() {
           ))}
           <View style={styles.plans}>
             <Button
-              title={`월간 ${price(proCopy.monthlyProductId)}`}
+              title={planTitle("월간 Pro", proCopy.monthlyProductId)}
               disabled={!available(proCopy.monthlyProductId)}
               onPress={() => void buy(proCopy.monthlyProductId)}
             />
             <Button
               secondary
-              title={`연간 ${price(proCopy.yearlyProductId)}`}
+              title={planTitle("연간 Pro", proCopy.yearlyProductId)}
               disabled={!available(proCopy.yearlyProductId)}
               onPress={() => void buy(proCopy.yearlyProductId)}
             />
           </View>
+          {!storeReady && <View style={styles.storeNotice}>
+            <Text style={styles.note}>
+              {loading ? "가격 확인 중…" : storeCopy.unavailable}
+            </Text>
+            {!loading && <Button secondary title="다시 시도" onPress={() => setAttempt(n => n + 1)} />}
+          </View>}
           <Text style={styles.note}>
             구독은 스토어 계정에 청구되고, 현재 기간이 끝나기 24시간 전에 해지하지 않으면 자동 갱신돼요.
           </Text>
@@ -201,7 +216,10 @@ export default function Store() {
               </View>
               <Button
                 secondary={!selectedPack}
-                title={permanent ? "영구 소장 중" : selectedPack ? "영구 소장 · " + price(pack.productId) : "샘플 듣기"}
+                title={permanent ? "영구 소장 중"
+                  : selectedPack
+                    ? (price(pack.productId) ? "영구 소장 · " + price(pack.productId) : "영구 소장 구매")
+                    : "샘플 듣기"}
                 disabled={permanent || (Boolean(selectedPack) && !available(pack.productId))}
                 onPress={() => selectedPack ? void buy(pack.productId)
                   : router.push({ pathname: "/characters/sample", params: { character: pack.character } })}
@@ -211,9 +229,9 @@ export default function Store() {
         })}
       </Card>
 
-      {(loading || mode !== "ready") && (
+      {selectedPack && !storeReady && (
         <Card>
-          <Label>{loading ? "스토어 확인 중…" : storeCopy.unavailable}</Label>
+          <Label>{loading ? "가격 확인 중…" : storeCopy.unavailable}</Label>
           {!loading && <Button secondary title="다시 시도" onPress={() => setAttempt(n => n + 1)} />}
         </Card>
       )}
@@ -257,4 +275,5 @@ const styles = StyleSheet.create({
   packTitle: { color: colors.text, fontSize: 16, fontWeight: "700" },
   note: { color: colors.muted, fontSize: 14, lineHeight: 21 },
   divider: { borderTopWidth: StyleSheet.hairlineWidth, borderColor: colors.border, paddingTop: 16, marginTop: 4 },
+  storeNotice: { gap: 8 },
 });

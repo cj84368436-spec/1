@@ -11,6 +11,7 @@ import * as Haptics from "expo-haptics";
 import type { CharacterInfo } from "../content/characters";
 import { line } from "../content/select";
 import { CharacterAvatar } from "./CharacterAvatar";
+import { numericFont } from "./theme";
 import { useClock } from "./ui";
 
 interface CallProps {
@@ -226,7 +227,7 @@ const styles = StyleSheet.create({
   halo: { position: "absolute", width: 186, height: 186, borderRadius: 93, borderWidth: 1, borderColor: "#48628B", backgroundColor: "#1E293B" },
   name: { color: "#F8FAFC", fontSize: 36, fontWeight: "800", textAlign: "center", letterSpacing: -1 },
   title: { color: "#E2E8F0", fontSize: 19, fontWeight: "600", textAlign: "center", marginTop: 12 },
-  clock: { color: "#A9C5FF", fontSize: 15, fontWeight: "600", fontVariant: ["tabular-nums"], textAlign: "center", marginTop: 6 },
+  clock: { ...numericFont, color: "#A9C5FF", fontSize: 15, fontWeight: "600", fontVariant: ["tabular-nums"], textAlign: "center", marginTop: 6 },
   bubble: { alignSelf: "stretch", marginTop: 24, backgroundColor: "#1E293B", borderWidth: 1, borderColor: "#334155", borderRadius: 20, borderTopLeftRadius: 5, padding: 16 },
   speech: { color: "#F8FAFC", fontSize: 17, lineHeight: 26 },
   ringActions: { flexDirection: "row", justifyContent: "space-evenly", gap: 12, paddingBottom: 8 },

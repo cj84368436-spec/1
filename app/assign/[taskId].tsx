@@ -3,6 +3,7 @@ import { router, useLocalSearchParams } from "expo-router";
 import { useData, update } from "../../src/services/store";
 import { assignCharacter, ownsCharacter } from "../../src/domain/entitlements";
 import { characterInfo } from "../../src/content/characters";
+import { withJosa } from "../../src/content/josa";
 import { CharacterAvatar } from "../../src/features/CharacterAvatar";
 import {
   Button,
@@ -38,7 +39,7 @@ export default function Assign() {
       <Title>담당 변경</Title>
       <Card>
         <Label>
-          지금 담당은 {characterInfo(data, task.character).name}이에요. 사용할 수
+          지금 담당은 {withJosa(characterInfo(data, task.character).name, "이에요/예요")}. 사용할 수
           있는 캐릭터 중에서 고르세요.
         </Label>
         {candidates.map((id) => {

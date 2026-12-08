@@ -2,6 +2,7 @@ import { Text, View } from "react-native";
 import { characterInfo } from "../../content/characters";
 import { CharacterAvatar } from "../CharacterAvatar";
 import { colors } from "../ui";
+import { numericFont } from "../theme";
 import type { ShareCardData } from "./presentation";
 
 interface SummaryProps {
@@ -23,7 +24,7 @@ export function Score({ data, scale = 1, print = false }: SummaryProps) {
           borderColor: stamp, padding: 3 * scale, transform: [{ rotate: "-9deg" }] }}>
         <View style={{ flex: 1, borderRadius: size / 2, borderWidth: 1, borderColor: stamp,
           alignItems: "center", justifyContent: "center" }}>
-          <Text allowFontScaling={false} style={{ color: stamp, fontSize: 43 * scale,
+          <Text allowFontScaling={false} style={{ ...numericFont, color: stamp, fontSize: 43 * scale,
             lineHeight: 49 * scale, fontWeight: "900", includeFontPadding: false }}>
             {data.grade ?? "–"}
           </Text>
@@ -32,7 +33,7 @@ export function Score({ data, scale = 1, print = false }: SummaryProps) {
       <View style={{ flex: 1, minWidth: 0 }}>
         <Text allowFontScaling={!print} style={{ color: colors.muted, fontSize: 13 * scale, fontWeight: "700" }}>이번 주 달성률</Text>
         <Text numberOfLines={1} adjustsFontSizeToFit allowFontScaling={!print}
-          style={{ color: colors.text, fontSize: (data.grade ? 46 : 28) * scale,
+          style={{ ...numericFont, color: colors.text, fontSize: (data.grade ? 46 : 28) * scale,
             letterSpacing: -1.5 * scale, fontWeight: "900", includeFontPadding: false }}>{data.rate}</Text>
       </View>
       <CharacterAvatar info={info} stage={stage} size={81 * scale} />
@@ -98,7 +99,7 @@ export function MetricGrid({ data, scale = 1, print = false }: SummaryProps) {
             flexDirection: print ? "row" : "column", alignItems: print ? "center" : "flex-start",
             justifyContent: "space-between", gap: 2 * scale }}>
           <Text allowFontScaling={!print} style={{ color: colors.muted, fontWeight: "600", fontSize: 13 * scale }}>{label}</Text>
-          <Text allowFontScaling={!print} style={{ color: colors.text, fontWeight: "800", fontSize: (print ? 20 : 28) * scale }}>
+          <Text allowFontScaling={!print} style={{ ...numericFont, color: colors.text, fontWeight: "800", fontSize: (print ? 20 : 28) * scale }}>
             {value}<Text style={{ color: colors.muted, fontSize: 12 * scale }}> {label === "딴짓 빚" ? "분" : "회"}</Text>
           </Text>
         </View>)}

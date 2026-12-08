@@ -17,7 +17,10 @@ import {
   useTask,
 } from "../../src/features/ui";
 import { useData, update } from "../../src/services/store";
+import { numericFont } from "../../src/features/theme";
 import { characterInfo } from "../../src/content/characters";
+import { withJosa } from "../../src/content/josa";
+import { isRunaway } from "../../src/domain/state";
 import { CharacterAvatar } from "../../src/features/CharacterAvatar";
 import { syncCallSchedule } from "../../src/services/callSchedule";
 import { useScreenAwake } from "../../src/services/awake";
@@ -79,6 +82,8 @@ export default function Focus() {
     ? Math.max(0, Math.ceil((session.end - now) / 1000))
     : minutes * 60;
   const info = characterInfo(data, task.character);
+  // 가출한 캐릭터는 집중 화면에 다시 세우지 않는다(홈 무대와 같은 상태를 따른다).
+  const runaway = isRunaway(data, task.character);
   async function stop() {
     if (!session) return;
     try {
@@ -99,19 +104,36 @@ export default function Focus() {
       <Title>째려보기 집중</Title>
       <Card>
         <View style={{ alignItems: "center", gap: 12 }}>
-          <CharacterAvatar
-            info={info}
-            stage={finished ? "calm" : "frenzy"}
-            size={96}
-            face="👀"
-          />
+          {runaway ? (
+            <View
+              accessible
+              accessibilityLabel={`${info.name} 자리 비움`}
+              style={{
+                width: 96, height: 96, borderRadius: 48, borderWidth: 2, borderStyle: "dashed",
+                borderColor: colors.border, backgroundColor: colors.background,
+                alignItems: "center", justifyContent: "center",
+              }}
+            >
+              <Text style={{ color: colors.muted, fontWeight: "700" }}>빈자리</Text>
+            </View>
+          ) : (
+            <CharacterAvatar
+              info={info}
+              stage={finished ? "calm" : "frenzy"}
+              size={96}
+              face="👀"
+            />
+          )}
           <Text style={{ color: colors.muted, fontSize: 15, lineHeight: 22, textAlign: "center" }}>
-            {info.name} · {finished ? "끝까지 봤어요." : "지켜보고 있어요."}
+            {runaway
+              ? `${withJosa(info.name, "은/는")} 자리를 비웠어요. 타이머는 그대로 돌아가요.`
+              : `${info.name} · ${finished ? "끝까지 봤어요." : "지켜보고 있어요."}`}
             {session && session.exits > 0 ? `　·　이탈 ${session.exits}회` : ""}
           </Text>
         </View>
         <Text
           style={{
+            ...numericFont,
             textAlign: "center",
             color: finished ? colors.success : colors.text,
             fontSize: 56,

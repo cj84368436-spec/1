@@ -4,6 +4,7 @@ import { borrowedMinutes } from "../domain/loans";
 import { runawayCharacters } from "../domain/state";
 import { characterInfo } from "../content/characters";
 import { missionOptions, missionTitle } from "../content/missions";
+import { withJosa } from "../content/josa";
 import { line } from "../content/select";
 import { stage, weekRange } from "../domain/rules";
 
@@ -81,7 +82,7 @@ export function widgetLines(snapshot: WidgetSnapshot) {
     ? `${snapshot.runaway.name} 가출 중`
     : `오늘 마감 ${snapshot.dueToday}건${debt}`;
   const medium = snapshot.runaway
-    ? `${snapshot.runaway.name}이(가) 나갔어요 · 복귀 미션: ${snapshot.runaway.mission}`
+    ? `${withJosa(snapshot.runaway.name, "이/가")} 나갔어요 · 복귀 미션: ${snapshot.runaway.mission}`
     : snapshot.nearest
       ? `${snapshot.nearest.title} · ${snapshot.nearest.minutesLeft}분 ${
           snapshot.nearest.minutesLeft >= 0 ? "남음" : "초과"

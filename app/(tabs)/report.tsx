@@ -14,6 +14,8 @@ import { buildWidget, widgetLines } from "../../src/services/widget";
 import { weeklyPresentation } from "../../src/features/sharing/presentation";
 import { DeadlineStrip, MetricGrid, Score } from "../../src/features/sharing/WeeklySummary";
 import { characterInfo } from "../../src/content/characters";
+import { withJosa } from "../../src/content/josa";
+import { minuteText } from "../../src/features/time";
 import { line } from "../../src/content/select";
 import { CharacterAvatar } from "../../src/features/CharacterAvatar";
 import { trialTasks } from "../../src/domain/trial";
@@ -51,7 +53,7 @@ export default function Report() {
         {stampedToday && <Card>
           <Label>첫 체험 · 2분 완료 도장</Label>
           <Title>{trialTasks[trial.character].title}</Title>
-          <Label>{characterInfo(data, trial.character).name}와 2분을 채웠어요.</Label>
+          <Label>{withJosa(characterInfo(data, trial.character).name, "와/과")} 2분을 채웠어요.</Label>
         </Card>}
         {completed.map(t => <Card key={t.id}>
           <Title>{t.title}</Title>
@@ -91,7 +93,7 @@ export default function Report() {
             {t.completion.at > t.due ? "지각 완료" : "완료"}　·　
             {proof ? proofLabel(proof, session?.exits) : ""}
           </Label>
-          <Label>{new Date(t.completion.at).toLocaleString("ko-KR")}</Label>
+          <Label>{minuteText(t.completion.at)}</Label>
         </Card>
       )}
 

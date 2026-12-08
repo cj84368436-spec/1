@@ -8,6 +8,7 @@ import {
   categories, Category, CharacterId, isPresetCharacter, presetCharacters, Repeat,
 } from "../../src/domain/types";
 import { characterInfo } from "../../src/content/characters";
+import { withJosa } from "../../src/content/josa";
 import { customTones } from "../../src/content/store";
 import { ownsCharacter } from "../../src/domain/entitlements";
 import { Button, Missing, Page, Title, colors, failure, row, useClock } from "../../src/features/ui";
@@ -15,6 +16,7 @@ import { permission } from "../../src/services/notifications";
 import { syncCallSchedule } from "../../src/services/callSchedule";
 import { useData, update } from "../../src/services/store";
 import { CharacterAvatar } from "../../src/features/CharacterAvatar";
+import { WebDateTimeInput } from "../../src/features/WebDateTimeInput";
 
 const repeatChoices = [
   { value: "none", label: "없음" },
@@ -211,7 +213,7 @@ export default function NewTask() {
           </View>
         </View>
         {guide !== character && !ownsCharacter(data.entitlements, guide, now) &&
-          <Text style={styles.caption}>{guideInfo.name}은 체험 캐릭터예요. 이번 일은 {characterInfo(data, character).name}에게 맡겨요.</Text>}
+          <Text style={styles.caption}>{withJosa(guideInfo.name, "은/는")} 체험 캐릭터예요. 이번 일은 {characterInfo(data, character).name}에게 맡겨요.</Text>}
       </View> : <Title>{task ? "할 일 편집" : "할 일 등록"}</Title>}
 
       <View style={styles.section}>
@@ -230,7 +232,10 @@ export default function NewTask() {
           ))}
           <Chip label="직접 선택" selected={picking || deadlineChoice === "직접 선택"} onPress={() => setPicking(true)} />
         </View>
-        {picking && <DeadlinePicker initial={due} onCancel={closePicker} onConfirm={confirmDeadline} />}
+        {picking && (Platform.OS === "web" ? <View style={styles.webPicker}>
+          <WebDateTimeInput value={due} min={new Date(now + 60000)} onChange={confirmDeadline} />
+          <Button variant="ghost" title="닫기" onPress={closePicker} />
+        </View> : <DeadlinePicker initial={due} onCancel={closePicker} onConfirm={confirmDeadline} />)}
         <Text style={styles.caption}>{due.toLocaleString("ko-KR", {
           year: "numeric", month: "long", day: "numeric", weekday: "short", hour: "numeric", minute: "2-digit",
         })} 마감</Text>
@@ -239,7 +244,7 @@ export default function NewTask() {
       <View style={styles.section}>
         <Text style={styles.heading}>담당 캐릭터</Text>
         <ScrollView horizontal showsHorizontalScrollIndicator={false}
-          keyboardShouldPersistTaps="handled" contentContainerStyle={styles.characters}>
+          keyboardShouldPersistTaps="handled" style={styles.characterScroll} contentContainerStyle={styles.characters}>
           {options.map((id) => {
             const info = characterInfo(data, id);
             const owned = ownsCharacter(data.entitlements, id, now);
@@ -321,9 +326,10 @@ const styles = StyleSheet.create({
   selected: { borderColor: colors.primary, backgroundColor: colors.primaryTint },
   selectedText: { color: colors.primary, fontWeight: "700" },
   dim: { opacity: 0.5 },
-  characters: { gap: 8 },
+  characters: { gap: 8, paddingHorizontal: 20, paddingVertical: 2 },
+  characterScroll: { marginHorizontal: -20 },
   character: {
-    width: 140, padding: 12, gap: 4, alignItems: "stretch",
+    width: 136, padding: 12, gap: 4, alignItems: "stretch",
     backgroundColor: colors.surface, borderRadius: 20, borderWidth: 1, borderColor: colors.border,
   },
   createCharacter: { justifyContent: "center", alignItems: "center", borderStyle: "dashed" },
@@ -337,4 +343,5 @@ const styles = StyleSheet.create({
   sample: { flexGrow: 1, color: colors.muted, fontSize: 13, lineHeight: 18 },
   locked: { color: colors.muted, fontSize: 12, fontWeight: "600" },
   pickerActions: { flexDirection: "row", justifyContent: "flex-end", gap: 8 },
+  webPicker: { gap: 8 },
 });

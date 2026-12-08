@@ -9,6 +9,7 @@ import { useData, update, snapshot } from "../../src/services/store";
 import { activeMission, completeMission, startMission } from "../../src/domain/missions";
 import { stateOf } from "../../src/domain/state";
 import { characterInfo } from "../../src/content/characters";
+import { withJosa } from "../../src/content/josa";
 import {
   farewellFor,
   missionOptions,
@@ -47,7 +48,7 @@ export default function Mission() {
       <Page>
         <Title>이미 돌아왔어요</Title>
         <Label>
-          {characterInfo(data, characterId).name}이(가) 지금 지켜보고 있어요.
+          {withJosa(characterInfo(data, characterId).name, "이/가")} 지금 지켜보고 있어요.
         </Label>
         <Button title="홈으로" onPress={() => router.dismissTo("/home")} />
       </Page>
@@ -156,7 +157,7 @@ export default function Mission() {
       {returned ? (
         <Card>
           <Text style={{ color: colors.success, fontSize: 22, fontWeight: "800" }}>
-            {info.name}이(가) 돌아왔어요
+            {withJosa(info.name, "이/가")} 돌아왔어요
           </Text>
           <Label>{returnLine(info.tone, Date.now())}</Label>
           <Button title="홈으로" onPress={() => router.dismissTo("/home")} />

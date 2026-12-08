@@ -1,4 +1,5 @@
 import { captureRef } from "react-native-view-shot";
+import { Platform } from "react-native";
 import * as Sharing from "expo-sharing";
 import * as MediaLibrary from "expo-media-library";
 
@@ -17,6 +18,7 @@ export async function captureCard(
   ref: React.RefObject<unknown>,
   ratio: ShareRatio,
 ): Promise<string> {
+  if (!canCaptureCard()) throw new SharePreviewUnsupported();
   const { width, height } = shareSizes[ratio];
   return captureRef(ref as never, {
     format: "png",
@@ -25,6 +27,21 @@ export async function captureCard(
     height,
     result: "tmpfile",
   });
+}
+
+/** 웹 미리보기는 뷰 캡처(react-native-view-shot)를 지원하지 않는다. */
+export const sharePreviewNote =
+  "이 웹 미리보기에서는 카드 이미지 저장·공유가 지원되지 않아요. 앱에서 이용해 주세요.";
+
+export class SharePreviewUnsupported extends Error {
+  constructor() {
+    super("share-preview-unsupported");
+    this.name = "SharePreviewUnsupported";
+  }
+}
+
+export function canCaptureCard() {
+  return Platform.OS !== "web";
 }
 
 export async function canShare() {

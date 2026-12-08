@@ -3,10 +3,12 @@ import { Redirect, router } from "expo-router";
 import { Text, View } from "react-native";
 import * as Haptics from "expo-haptics";
 import { characterInfo } from "../src/content/characters";
+import { withJosa } from "../src/content/josa";
 import { line } from "../src/content/select";
 import { leaveTrial, stampTrial, trialTasks } from "../src/domain/trial";
 import { CharacterAvatar } from "../src/features/CharacterAvatar";
 import { Button, Card, Label, Page, Title, colors, failure, useClock } from "../src/features/ui";
+import { numericFont } from "../src/features/theme";
 import { useScreenAwake } from "../src/services/awake";
 import { useData, update } from "../src/services/store";
 
@@ -33,7 +35,7 @@ export default function Trial() {
   const done = trial.completedAt !== undefined;
   return (
     <Page>
-      <Label>{info.name}와 함께한 첫 체험</Label>
+      <Label>{withJosa(info.name, "와/과")} 함께한 첫 체험</Label>
       <Title>{done ? "첫 완료 도장" : "딱 2분만 해봐요"}</Title>
       <Card>
         <View style={{ alignItems: "center" }}><CharacterAvatar info={info} stage={done ? "calm" : "urgent"} size={132} /></View>
@@ -45,7 +47,7 @@ export default function Trial() {
           </View>
           <Title>{line(info.tone, "praise", trial.end)}</Title>
         </> : <>
-          <Text style={{ color: colors.text, fontSize: 52, fontWeight: "800", textAlign: "center", fontVariant: ["tabular-nums"] }}>
+          <Text style={{ ...numericFont, color: colors.text, fontSize: 52, fontWeight: "800", textAlign: "center", fontVariant: ["tabular-nums"] }}>
             {Math.floor(seconds / 60)}:{String(seconds % 60).padStart(2, "0")}
           </Text>
           <Label>{trialTasks[trial.character].step}</Label>
