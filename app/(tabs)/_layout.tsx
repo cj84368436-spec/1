@@ -1,5 +1,6 @@
 import Ionicons from "@expo/vector-icons/Ionicons";
 import { Tabs } from "expo-router";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { InMainTabs, colors } from "../../src/features/ui";
 
 const destinations = [
@@ -9,6 +10,7 @@ const destinations = [
 ] as const;
 
 export default function MainTabs() {
+  const insets = useSafeAreaInsets();
   return (
     <InMainTabs.Provider value>
       <Tabs
@@ -20,8 +22,10 @@ export default function MainTabs() {
           tabBarActiveTintColor: colors.primary,
           tabBarInactiveTintColor: colors.muted,
           tabBarLabelPosition: "below-icon",
-          tabBarLabelStyle: { fontSize: 12, lineHeight: 16, fontWeight: "700" },
-          tabBarStyle: { backgroundColor: colors.surface, borderTopColor: colors.border },
+          // 라벨 상자가 줄어들면 12px 글씨 아래가 잘려서, 줄 높이만큼은 줄지 않게 고정한다.
+          tabBarLabelStyle: { fontSize: 12, lineHeight: 16, flexShrink: 0, fontWeight: "700" },
+          // 아이콘 24 + 라벨 16이 기본 높이(49)에 눌리지 않도록 5px 늘리고, 홈 인디케이터 여백은 그대로 둔다.
+          tabBarStyle: { backgroundColor: colors.surface, borderTopColor: colors.border, height: 54 + insets.bottom },
           sceneStyle: { backgroundColor: colors.background },
         }}
       >
