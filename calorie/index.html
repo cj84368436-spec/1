@@ -30,6 +30,17 @@
     <noscript> You need to enable JavaScript to run this app. </noscript>
     <!-- The root element for your Expo app. -->
     <div id="root"></div>
+    <script id="calorie-boot-base">
+      // /1/calorie/ 하위 경로로 열어도 앱은 루트 기준 경로(/)에서 시작하게 맞춘다.
+      (function () {
+        var base = "/1/calorie";
+        if (location.pathname.indexOf(base) === 0) {
+          var rest = location.pathname.slice(base.length) || "/";
+          window.__caloriePath = rest + location.search + location.hash;
+          history.replaceState(history.state, "", "/");
+        }
+      })();
+    </script>
     <style id="preview-boot-style">
       #preview-boot {
         position: fixed; inset: 0; z-index: 9; display: flex; flex-direction: column;
@@ -55,10 +66,18 @@
       (function () {
         var root = document.getElementById("root");
         var boot = document.getElementById("preview-boot");
+        function restore() {
+          if (window.__caloriePath) {
+            var rest = window.__caloriePath;
+            history.replaceState(history.state, "", "/1/calorie" + (rest.indexOf("/") === 0 ? rest : "/" + rest));
+            delete window.__caloriePath;
+          }
+        }
         function hide() {
           if (root && root.childElementCount > 0 && boot) {
             boot.style.display = "none";
             observer.disconnect();
+            setTimeout(restore, 300);
           }
         }
         var observer = new MutationObserver(hide);
