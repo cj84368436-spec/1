@@ -20,7 +20,7 @@ export default function MainTabs() {
           tabBarActiveTintColor: colors.primary,
           tabBarInactiveTintColor: colors.muted,
           tabBarLabelPosition: "below-icon",
-          tabBarLabelStyle: { fontSize: 12, fontWeight: "700" },
+          tabBarLabelStyle: { fontSize: 12, lineHeight: 16, fontWeight: "700" },
           tabBarStyle: { backgroundColor: colors.surface, borderTopColor: colors.border },
           sceneStyle: { backgroundColor: colors.background },
         }}
