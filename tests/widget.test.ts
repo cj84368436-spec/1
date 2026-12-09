@@ -78,6 +78,15 @@ test("위젯 문구는 소형·중형·한줄평으로 나뉘고, 빚이 있으�
   expect(lines.line.length).toBeGreaterThan(5);
 });
 
+test("마감이 지난 위젯 미리보기는 음수 대신 'n분 초과'로 적는다", () => {
+  const d = data({
+    tasks: [task({ id: "a", title: "보고서 제출", due: NOW - 120 * 60000 })],
+  });
+  const lines = widgetLines(buildWidget(d, NOW));
+  expect(lines.medium).toContain("120분 초과");
+  expect(lines.medium).not.toContain("-120");
+});
+
 test("네이티브 모듈이 없어도 스냅샷을 저장·복원한다", async () => {
   const d = data({ tasks: [task({ id: "a", due: today })] });
   const snapshot = buildWidget(d, NOW);

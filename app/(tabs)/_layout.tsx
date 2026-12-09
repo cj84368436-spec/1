@@ -54,6 +54,8 @@ export default function MainTabs() {
             })}
           />
         ))}
+        {/* 오늘 해낸 일은 완료·첫 체험 뒤에만 여는 화면이라 탭바에는 내보내지 않는다. */}
+        <Tabs.Screen name="today" options={{ href: null, title: "오늘 해낸 일" }} />
       </Tabs>
     </InMainTabs.Provider>
   );

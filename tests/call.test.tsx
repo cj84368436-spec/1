@@ -207,7 +207,7 @@ test("체험 도중 재진입하면 남은 시간부터 이어서 한 번만 도
   expect(mockData.settings.prompted).toBe(false);
   await act(async () => { fireEvent.press(screen.getByText("오늘 해낸 일 보기")); });
   expect(mockData.onboarded).toBe(true);
-  expect(router.replace).toHaveBeenCalledWith({ pathname: "/report", params: { view: "today" } });
+  expect(router.replace).toHaveBeenCalledWith("/today");
 });
 
 test.each(["onboarding", "call", "trial"])("체험 건너뛰기(%s)는 도장을 찍지 않고 홈으로 간다", async route => {

@@ -14,24 +14,15 @@ import { buildWidget, widgetLines } from "../../src/services/widget";
 import { weeklyPresentation } from "../../src/features/sharing/presentation";
 import { DeadlineStrip, MetricGrid, Score } from "../../src/features/sharing/WeeklySummary";
 import { characterInfo } from "../../src/content/characters";
-import { withJosa } from "../../src/content/josa";
 import { minuteText } from "../../src/features/time";
 import { line } from "../../src/content/select";
 import { CharacterAvatar } from "../../src/features/CharacterAvatar";
-import { trialTasks } from "../../src/domain/trial";
-import type { Proof } from "../../src/domain/types";
-
-function proofLabel(proof: Proof, exits?: number) {
-  if (proof.kind === "photo") return "사진 인증";
-  if (proof.kind === "focus")
-    return "집중 완주 인증" + (exits ? ` · 이탈 ${exits}회` : "");
-  return "양심 체크";
-}
+import { proofLabel } from "../../src/features/proof";
 
 export default function Report() {
   const data = useData(),
     now = useClock(),
-    { taskId, view } = useLocalSearchParams<{ taskId?: string; view?: string }>();
+    { taskId } = useLocalSearchParams<{ taskId?: string }>();
   const t = data.tasks.find((t) => t.id === taskId),
     widget = widgetLines(buildWidget(data, now)),
     { card, metrics } = weeklyPresentation(data, now),
@@ -41,30 +32,6 @@ export default function Report() {
       proof?.kind === "focus"
         ? data.sessions.find((s) => s.id === proof.sessionId)
         : undefined;
-  if (view === "today") {
-    const today = new Date(now).toDateString();
-    const completed = data.tasks.filter(t => t.completion && new Date(t.completion.at).toDateString() === today)
-      .sort((a, b) => b.completion!.at - a.completion!.at);
-    const trial = data.trial;
-    const stampedToday = trial?.completedAt !== undefined && new Date(trial.completedAt).toDateString() === today;
-    return (
-      <Page>
-        <Title>오늘 해낸 일</Title>
-        {stampedToday && <Card>
-          <Label>첫 체험 · 2분 완료 도장</Label>
-          <Title>{trialTasks[trial.character].title}</Title>
-          <Label>{withJosa(characterInfo(data, trial.character).name, "와/과")} 2분을 채웠어요.</Label>
-        </Card>}
-        {completed.map(t => <Card key={t.id}>
-          <Title>{t.title}</Title>
-          <Label>{proofLabel(t.completion!.proof)}</Label>
-        </Card>)}
-        {!stampedToday && !completed.length && <Label>오늘 완료한 일이 아직 없어요.</Label>}
-        <Button title="할 일 등록" onPress={() => router.push("/tasks/new")} />
-        <Button secondary title="홈으로" onPress={() => router.dismissTo("/home")} />
-      </Page>
-    );
-  }
   return (
     <Page>
       <View style={{ gap: 5 }}>
@@ -133,7 +100,7 @@ export default function Report() {
         {widget.medium !== widget.small && <Label>{widget.medium}</Label>}
         <Label>{widget.line}</Label>
       </Card>
-      {taskId && <Button secondary title="홈으로" onPress={() => router.dismissTo("/home")} />}
+      {taskId && <Button secondary title="홈으로" onPress={() => router.replace("/home")} />}
     </Page>
   );
 }

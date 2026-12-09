@@ -84,7 +84,7 @@ export function widgetLines(snapshot: WidgetSnapshot) {
   const medium = snapshot.runaway
     ? `${withJosa(snapshot.runaway.name, "이/가")} 나갔어요 · 복귀 미션: ${snapshot.runaway.mission}`
     : snapshot.nearest
-      ? `${snapshot.nearest.title} · ${snapshot.nearest.minutesLeft}분 ${
+      ? `${snapshot.nearest.title} · ${Math.abs(snapshot.nearest.minutesLeft)}분 ${
           snapshot.nearest.minutesLeft >= 0 ? "남음" : "초과"
         }${debt}`
       : `오늘 마감 ${snapshot.dueToday}건${debt}`;

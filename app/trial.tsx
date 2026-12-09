@@ -55,7 +55,7 @@ export default function Trial() {
       </Card>
       {done
         ? <Button title="오늘 해낸 일 보기" onPress={() => void update(leaveTrial)
-            .then(() => router.replace({ pathname: "/report", params: { view: "today" } })).catch(failure)} />
+            .then(() => router.replace("/today")).catch(failure)} />
         : <Button variant="ghost" title="체험 건너뛰기" onPress={() => void update(leaveTrial).catch(failure)} />}
     </Page>
   );

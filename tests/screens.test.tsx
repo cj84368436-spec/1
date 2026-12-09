@@ -298,7 +298,7 @@ test("첫 실제 완료는 결제를 띄우지 않고 오늘 해낸 일로 연�
   act(() => jest.advanceTimersByTime(2000));
   expect(screen.queryByText("스토어 보기")).toBeNull();
   fireEvent.press(screen.getByText("오늘 해낸 일 보기"));
-  expect(router.replace).toHaveBeenCalledWith({ pathname: "/report", params: { view: "today" } });
+  expect(router.replace).toHaveBeenCalledWith("/today");
   expect(mockData.tasks[0].completion?.proof).toEqual({ kind: "focus", sessionId: "quick" });
 });
 

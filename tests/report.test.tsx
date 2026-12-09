@@ -1,6 +1,7 @@
 import React from "react";
-import { render, screen } from "@testing-library/react-native";
+import { fireEvent, render, screen } from "@testing-library/react-native";
 import Report from "../app/(tabs)/report";
+import { router } from "expo-router";
 import { NOW as now } from "./fixtures";
 import type { Data } from "../src/domain/types";
 import { emptyData } from "../src/domain/types";
@@ -11,7 +12,7 @@ jest.mock(
 );
 jest.mock("expo-router", () => ({
   useLocalSearchParams: () => ({ taskId: "b", view: mockView }),
-  router: { dismissTo: jest.fn(), push: jest.fn() },
+  router: { replace: jest.fn(), push: jest.fn() },
 }));
 
 jest.mock("@react-native-async-storage/async-storage", () => ({}));
@@ -104,14 +105,18 @@ test("집계할 마감이 없으면 달성률 대신 '집계 전'으로 표시�
   expect(screen.queryByText(/한줄평/)).toBeNull();
 });
 
-test("오늘 해낸 일은 첫 체험 도장과 오늘 완료한 실제 일만 보여 준다", () => {
+test("성적표는 view=today 파라미터가 남아 있어도 주간 성적표를 보여 준다", () => {
+  // '오늘 해낸 일'은 /today 화면으로 빠졌다. 예전 링크(/report?view=today)로 들어와도
+  // 성적표 탭은 주간 성적표를 그대로 보여 줘야 한다(탭이 '오늘 해낸 일'에 갇히던 문제).
   mockView = "today";
-  mockData.trial = { character: "mom", end: now, completedAt: now };
-  mockData.tasks[0].completion!.at = now;
-  mockData.tasks.push({ ...mockData.tasks[0], id: "old", title: "어제 한 일",
-    completion: { at: now - 86400000, proof: { kind: "hold" } } });
   render(<Report />);
-  expect(screen.getByText("첫 체험 · 2분 완료 도장")).toBeTruthy();
-  expect(screen.getByText("오타 난 일")).toBeTruthy();
-  expect(screen.queryByText("어제 한 일")).toBeNull();
+  expect(screen.getByText("게으름 성적표")).toBeTruthy();
+  expect(screen.getByText(/달성률/)).toBeTruthy();
+  expect(screen.queryByText("오늘 해낸 일")).toBeNull();
+});
+
+test("상세 성적표의 홈으로는 웹에서도 홈으로 이동한다", () => {
+  render(<Report />);
+  fireEvent.press(screen.getByText("홈으로"));
+  expect(router.replace).toHaveBeenCalledWith("/home");
 });

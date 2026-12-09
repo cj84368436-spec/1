@@ -158,9 +158,7 @@ export default function ProofScreen() {
       <Page>
         <Text style={{ color: colors.success, fontSize: 16, fontWeight: "700" }}>{task.title} · 완료</Text>
         <Celebration info={info} at={reward} away={isRunaway(data, task.character)} />
-        <Button title="오늘 해낸 일 보기" onPress={() => router.replace({
-          pathname: "/report", params: { view: "today" },
-        })} />
+        <Button title="오늘 해낸 일 보기" onPress={() => router.replace("/today")} />
       </Page>
     );
   }
