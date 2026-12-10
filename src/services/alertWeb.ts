@@ -3,6 +3,8 @@
 // 버튼 onPress가 실행되지 않는다. 웹에서만 간단한 DOM 모달로 바꾼다.
 import { Alert, Platform } from "react-native";
 
+import { colors } from "../features/theme";
+
 type PreviewButton = {
   text?: string;
   onPress?: (value?: string) => void;
@@ -11,24 +13,12 @@ type PreviewButton = {
 
 type PreviewOptions = { cancelable?: boolean; onDismiss?: () => void };
 
-const colors = {
-  primary: "#2B6CF6",
-  primaryTint: "#EDF3FF",
-  danger: "#E01E1E",
-  dangerTint: "#FFF1F1",
-  surface: "#FFFFFF",
-  border: "#E5E9F2",
-  text: "#111827",
-  muted: "#4B5563",
-  neutral: "#F3F4F6",
-};
-
 function buttonStyle(b: PreviewButton) {
   if (b.style === "cancel")
-    return `background:${colors.neutral};color:${colors.muted};`;
+    return `background:${colors.background};color:${colors.muted};`;
   if (b.style === "destructive")
     return `background:${colors.dangerTint};color:${colors.danger};`;
-  return `background:${colors.primary};color:${colors.surface};`;
+  return `background:${colors.primary};color:${colors.onPrimary};`;
 }
 
 function showPreviewAlert(
@@ -44,7 +34,7 @@ function showPreviewAlert(
   const overlay = document.createElement("div");
   overlay.setAttribute("data-preview-alert", "");
   overlay.style.cssText =
-    "position:fixed;inset:0;z-index:2147483000;background:rgba(17,24,39,.42);display:flex;" +
+    "position:fixed;inset:0;z-index:2147483000;background:rgba(53,45,41,.42);display:flex;" +
     "align-items:center;justify-content:center;padding:24px;" +
     "font-family:inherit;";
 
@@ -53,7 +43,7 @@ function showPreviewAlert(
   card.setAttribute("aria-modal", "true");
   card.style.cssText =
     `width:100%;max-width:320px;background:${colors.surface};border:1px solid ${colors.border};` +
-    "border-radius:18px;padding:20px 18px 14px;box-shadow:0 18px 48px rgba(17,24,39,.24);";
+    "border-radius:18px;padding:20px 18px 14px;box-shadow:0 18px 48px rgba(53,45,41,.24);";
 
   if (title) {
     const h = document.createElement("div");

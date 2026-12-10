@@ -13,6 +13,8 @@ import {
   Text,
   View,
   StyleSheet,
+  type StyleProp,
+  type ViewStyle,
 } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { router, useLocalSearchParams } from "expo-router";
@@ -52,8 +54,8 @@ export function goBack() {
   else router.replace("/home");
 }
 export function Page({
-  children, tone = paper, floating,
-}: PropsWithChildren<{ tone?: string; floating?: ReactNode }>) {
+  children, tone = paper, floating, contentContainerStyle,
+}: PropsWithChildren<{ tone?: string; floating?: ReactNode; contentContainerStyle?: StyleProp<ViewStyle> }>) {
   const tabPage = useContext(InMainTabs);
   return (
     <SafeAreaView
@@ -63,7 +65,7 @@ export function Page({
       <ScrollView
         keyboardShouldPersistTaps="handled"
         showsVerticalScrollIndicator={false}
-        contentContainerStyle={[styles.content, floating != null && styles.floatingClearance]}
+        contentContainerStyle={[styles.content, floating != null && styles.floatingClearance, contentContainerStyle]}
       >
         {children}
       </ScrollView>
@@ -122,7 +124,7 @@ const styles = StyleSheet.create({
   label: { color: colors.muted, fontSize: 15, lineHeight: 22 },
   card: {
     borderRadius: 20, padding: 20, gap: 12, borderWidth: 1, borderColor: colors.border,
-    shadowColor: "#243E68", shadowOpacity: 0.055, shadowOffset: { width: 0, height: 3 },
+    shadowColor: colors.text, shadowOpacity: 0.055, shadowOffset: { width: 0, height: 3 },
     shadowRadius: 8, elevation: 2,
   },
   button: {
@@ -133,8 +135,8 @@ const styles = StyleSheet.create({
   secondary: { backgroundColor: colors.surface, borderColor: colors.border },
   ghost: { backgroundColor: "transparent" },
   buttonLabel: { color: colors.text, fontSize: 16, lineHeight: 22, textAlign: "center", fontWeight: "700" },
-  primaryLabel: { color: colors.surface },
-  ghostLabel: { color: colors.primary },
+  primaryLabel: { color: colors.onPrimary, fontWeight: "800" },
+  ghostLabel: { color: colors.accentInk },
   pressed: { opacity: 0.78 },
   disabled: { opacity: 0.45 },
 });

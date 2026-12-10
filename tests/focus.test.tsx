@@ -9,6 +9,7 @@ jest.mock(
   "react-native-safe-area-context",
   () => require("react-native-safe-area-context/jest/mock").default,
 );
+jest.mock("@react-navigation/native", () => ({ useIsFocused: () => true }));
 jest.mock("expo-router", () => ({
   router: { push: jest.fn(), replace: jest.fn() },
   useLocalSearchParams: () => ({ taskId: "a", start: mockStart }),

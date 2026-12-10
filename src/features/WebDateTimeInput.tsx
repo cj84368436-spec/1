@@ -1,3 +1,4 @@
+import { colors } from "./theme";
 import React from "react";
 import { Platform } from "react-native";
 
@@ -27,9 +28,9 @@ const fieldStyle: React.CSSProperties = {
   padding: "13px 14px",
   fontSize: "17px",
   fontFamily: "inherit",
-  color: "#111827",
-  background: "#FFFFFF",
-  border: "1px solid #2B6CF6",
+  color: colors.text,
+  background: colors.surface,
+  border: `1px solid ${colors.primary}`,
   borderRadius: "12px",
   outline: "none",
 };

@@ -33,7 +33,7 @@ export default function Onboarding() {
             onPress={() => setCharacter(id)}
             style={[styles.choice, selected && styles.selected]}
           >
-            <CharacterAvatar info={info} stage="calm" size={44} />
+            <CharacterAvatar info={info} stage="calm" size={84} />
             <View style={{ flex: 1 }}>
               <Text style={styles.name}>{info.name}</Text>
               {id === "boss" && <Text style={styles.caption}>체험 가능 · 실제 배정은 팩 또는 Pro</Text>}
@@ -53,7 +53,7 @@ export default function Onboarding() {
 
 const styles = StyleSheet.create({
   choice: {
-    minHeight: 70, padding: 14, borderRadius: 20, backgroundColor: colors.surface,
+    minHeight: 92, paddingHorizontal: 14, paddingVertical: 4, borderRadius: 20, backgroundColor: colors.surface,
     flexDirection: "row", alignItems: "center", gap: 12, borderWidth: 1, borderColor: colors.border,
   },
   selected: { borderColor: colors.primary, backgroundColor: colors.primaryTint },

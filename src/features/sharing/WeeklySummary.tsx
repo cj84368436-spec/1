@@ -42,9 +42,9 @@ export function Score({ data, scale = 1, print = false }: SummaryProps) {
 }
 
 const markers = {
-  achieved: { label: "완료", symbol: "✓", color: colors.success, fill: "#E7F6ED" },
-  failed: { label: "실패", symbol: "×", color: "#B4232C", fill: "#FFE9E9" },
-  pending: { label: "예정", symbol: "○", color: colors.primary, fill: "#E9F0FF" },
+  achieved: { label: "완료", symbol: "✓", color: colors.success, fill: colors.successTint },
+  failed: { label: "실패", symbol: "×", color: colors.danger, fill: colors.dangerTint },
+  pending: { label: "예정", symbol: "○", color: colors.primary, fill: colors.primaryTint },
 };
 const markerKeys = ["achieved", "failed", "pending"] as const;
 

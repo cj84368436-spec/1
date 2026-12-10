@@ -1,14 +1,14 @@
 import { useEffect, useRef, useState } from "react";
-import { Text, View } from "react-native";
+import { StyleSheet, Text, View } from "react-native";
+import { StatusBar } from "expo-status-bar";
+import { useIsFocused } from "@react-navigation/native";
 import { router, useLocalSearchParams } from "expo-router";
 import { randomUUID } from "expo-crypto";
 import {
   Button,
   Card,
-  Label,
   Missing,
   Page,
-  Title,
   colors,
   failure,
   goBack,
@@ -17,7 +17,7 @@ import {
   useTask,
 } from "../../src/features/ui";
 import { useData, update } from "../../src/services/store";
-import { numericFont } from "../../src/features/theme";
+import { darkScreen, numericFont } from "../../src/features/theme";
 import { characterInfo } from "../../src/content/characters";
 import { withJosa } from "../../src/content/josa";
 import { isRunaway } from "../../src/domain/state";
@@ -58,6 +58,7 @@ export default function Focus() {
     now = useClock(),
     [minutes, set] = useState<15 | 25 | 50>(25);
   useScreenAwake("jebal-focus");
+  const focused = useIsFocused();
   const { start } = useLocalSearchParams<{ start?: string }>();
   const attempted = useRef<string | null>(null);
   const running = data.sessions.find(
@@ -99,10 +100,11 @@ export default function Focus() {
     }
   }
   return (
-    <Page>
-      <Label>{task.title}</Label>
-      <Title>째려보기 집중</Title>
-      <Card>
+    <Page tone={darkScreen.background}>
+      {focused && <StatusBar style="light" />}
+      <Text style={styles.caption}>{task.title}</Text>
+      <Text accessibilityRole="header" style={styles.heading}>째려보기 집중</Text>
+      <Card tone={darkScreen.panel}>
         <View style={{ alignItems: "center", gap: 12 }}>
           {runaway ? (
             <View
@@ -110,11 +112,11 @@ export default function Focus() {
               accessibilityLabel={`${info.name} 자리 비움`}
               style={{
                 width: 96, height: 96, borderRadius: 48, borderWidth: 2, borderStyle: "dashed",
-                borderColor: colors.border, backgroundColor: colors.background,
+                borderColor: darkScreen.secondaryText, backgroundColor: darkScreen.background,
                 alignItems: "center", justifyContent: "center",
               }}
             >
-              <Text style={{ color: colors.muted, fontWeight: "700" }}>빈자리</Text>
+              <Text style={{ color: darkScreen.secondaryText, fontWeight: "700" }}>빈자리</Text>
             </View>
           ) : (
             <CharacterAvatar
@@ -124,7 +126,7 @@ export default function Focus() {
               face="👀"
             />
           )}
-          <Text style={{ color: colors.muted, fontSize: 15, lineHeight: 22, textAlign: "center" }}>
+          <Text style={{ color: darkScreen.secondaryText, fontSize: 15, lineHeight: 22, textAlign: "center" }}>
             {runaway
               ? `${withJosa(info.name, "은/는")} 자리를 비웠어요. 타이머는 그대로 돌아가요.`
               : `${info.name} · ${finished ? "끝까지 봤어요." : "지켜보고 있어요."}`}
@@ -135,7 +137,7 @@ export default function Focus() {
           style={{
             ...numericFont,
             textAlign: "center",
-            color: finished ? colors.success : colors.text,
+            color: finished ? colors.successTint : darkScreen.text,
             fontSize: 56,
             fontWeight: "800",
             fontVariant: ["tabular-nums"],
@@ -145,14 +147,14 @@ export default function Focus() {
         </Text>
       </Card>
       {task.completion ? (
-        <Label>이미 인증한 할 일이에요.</Label>
+        <Text style={styles.caption}>이미 인증한 할 일이에요.</Text>
       ) : finished ? (
         <>
           {session.exits > 0 && (
-            <Label>
+            <Text style={styles.caption}>
               집중 중 {session.exits}번 나갔지만 시간은 채웠어요. 완주로 인정하고
               이탈 횟수만 남겨 둘게요.
-            </Label>
+            </Text>
           )}
           <Button
             title="완주 인증하기"
@@ -181,7 +183,12 @@ export default function Focus() {
           <Button title="집중 시작" onPress={() => void startFocus(task.id, minutes).catch(failure)} />
         </>
       )}
-      <Button variant="ghost" title="돌아가기" onPress={goBack} />
+      <Button secondary title="돌아가기" onPress={goBack} />
     </Page>
   );
 }
+
+const styles = StyleSheet.create({
+  heading: { fontSize: 30, lineHeight: 39, color: darkScreen.text, fontWeight: "800" },
+  caption: { fontSize: 15, lineHeight: 22, color: darkScreen.secondaryText },
+});

@@ -33,7 +33,7 @@
         {
           "image": "./assets/splash-icon.png",
           "imageWidth": 168,
-          "backgroundColor": "#F6F8FC"
+          "backgroundColor": "#FAF6EE"
         }
       ],
       "./plugins/withWidgets"
@@ -66,7 +66,7 @@
     "splash": {
       "image": "./assets/splash-icon.png",
       "resizeMode": "contain",
-      "backgroundColor": "#F6F8FC"
+      "backgroundColor": "#FAF6EE"
     }
   }
 }

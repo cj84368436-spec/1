@@ -25,7 +25,7 @@ export function ShareCard({ data, ratio, cardRef }: {
         <Text allowFontScaling={false} style={{ color: colors.text, fontSize: (story ? 32 : 26) * scale,
           letterSpacing: -1.2 * scale, fontWeight: "900" }}>게으름 성적표</Text>
       </View>
-      <View style={{ backgroundColor: "#EEF4FF", paddingHorizontal: 10 * scale, paddingVertical: (story ? 10 : 3) * scale,
+      <View style={{ backgroundColor: colors.primaryTint, paddingHorizontal: 10 * scale, paddingVertical: (story ? 10 : 3) * scale,
         borderRadius: 12 * scale, gap: 2 * scale }}>
         <Score data={data} scale={(story ? 1 : 0.87) * scale} print />
         <Text allowFontScaling={false} style={{ color: colors.muted, fontSize: 11 * scale, paddingBottom: 4 * scale }}>

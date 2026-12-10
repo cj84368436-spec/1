@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { Alert, Pressable, StyleSheet, Text, View } from "react-native";
+import { Alert, Image, Pressable, StyleSheet, Text, View } from "react-native";
 import { router } from "expo-router";
 import Ionicons from "@expo/vector-icons/Ionicons";
 import { File } from "expo-file-system";
@@ -22,7 +22,6 @@ import { syncCallSchedule } from "../../src/services/callSchedule";
 import { farewellFor } from "../../src/content/missions";
 import {
   Button,
-  Card,
   Label,
   Page,
   colors,
@@ -32,7 +31,7 @@ import {
 } from "../../src/features/ui";
 import { numericFont } from "../../src/features/theme";
 
-const moods = { calm: "평온", urgent: "조급", frenzy: "광기" };
+const moods = { calm: "여유롭게 대기 중", urgent: "조급해지는 중", frenzy: "광기 모드" };
 
 function remainingTime(due: number, now: number) {
   const minutes = Math.ceil(Math.abs(due - now) / 60000);
@@ -72,10 +71,9 @@ export default function Home() {
   const first = tasks.find(t => t.id === running?.taskId) ?? tasks[0];
   const others = tasks.filter(t => t !== first);
   const runaways = runawayCharacters(data);
-  const firstInfo = first ? characterInfo(data, first.character) : undefined;
   // 대표 할 일의 담당을 무대에 세우고 가출 중이면 빈자리를 보여 준다.
   const firstRunaway = first ? isRunaway(data, first.character) : false;
-  const roamTask = first && !isRunaway(data, first.character) ? first : undefined;
+  const roamTask = first && !firstRunaway ? first : undefined;
   const roamId =
     roamTask?.character ??
     first?.character ??
@@ -99,7 +97,7 @@ export default function Home() {
     if (data.sessions.some(s => s.taskId === taskId && s.status !== "cancelled" && s.end <= now))
       return { title: "완주 인증하기", onPress: () => router.push("/proof/" + taskId) };
     return {
-      title: "2분 시작",
+      title: "지금 2분만 시작하기",
       onPress: () => router.push({ pathname: "/focus/[taskId]", params: { taskId, start: "quick" } }),
     };
   }
@@ -188,18 +186,15 @@ export default function Home() {
 
   const updates = missing.length + runaways.length + (loan && loanTask ? 1 : 0);
   return (
-    <Page floating={
-      drawerOpen ? undefined : (
-      <Pressable accessibilityRole="button" accessibilityLabel="할 일 등록"
-        onPress={() => router.push("/tasks/new")}
-        style={({ pressed }) => [styles.add, pressed && styles.pressed]}>
-        <Ionicons name="add" size={28} color={colors.surface} />
-      </Pressable>
-      )
-    }>
-      <View style={styles.between}>
-        <View style={styles.streak}>
-          <Text style={styles.streakText}>🔥  연속 {streak}일 마감 지킴</Text>
+    <Page contentContainerStyle={styles.page}>
+      <View style={styles.header}>
+        <View style={styles.wordmark}>
+          <Image source={require("../../assets/icon.png")} accessible={false} style={styles.logo} />
+          <Text style={styles.brand}>제발좀해</Text>
+        </View>
+        <View style={styles.streak} accessible accessibilityLabel={`연속 ${streak}일 마감 지킴`}>
+          <Ionicons name="flame" size={16} color={colors.accentInk} />
+          <Text style={styles.streakText}>연속 {streak}일</Text>
         </View>
         <Pressable accessibilityRole="button" accessibilityLabel="설정"
           onPress={() => router.push("/settings")}
@@ -208,130 +203,152 @@ export default function Home() {
         </Pressable>
       </View>
 
-      <WalkingCharacterStage info={roam} stage={roamStage}
-        mode={roamRunaway ? "runaway" : roamTask ? "walk" : "idle"} roasts={roamRoasts} />
-
-      {first ? (
-        <Card>
-          <View style={styles.between}>
-            <Text style={styles.eyebrow}>지금 할 일</Text>
-            <Pressable accessibilityRole="button" accessibilityLabel={first.title + " 더보기"}
-              accessibilityState={{ expanded: expandedId === first.id }}
-              onPress={() => setExpandedId(expandedId === first.id ? undefined : first.id)}
-              style={({ pressed }) => [styles.more, pressed && styles.pressed]}>
-              <Ionicons name="ellipsis-horizontal" size={21} color={colors.muted} />
-            </Pressable>
-          </View>
-          <Text accessibilityRole="header" style={styles.title}>{first.title}</Text>
-          <View style={styles.countdown}>
-            <Text style={styles.deadlineLabel}>{first.due < now ? "마감 초과" : "마감까지"}</Text>
-            <Text style={[styles.time, first.due < now && { color: colors.danger }]}>
-              {remainingTime(first.due, now)}
-            </Text>
-          </View>
-          <View style={row}>
-            <Text style={styles.badge}>{firstInfo?.name}</Text>
-            <Text style={[styles.badge, { color: firstRunaway || stage(first.due, now) === "frenzy" ? colors.danger : colors.text }]}>
-              {firstRunaway ? "자리 비움" : moods[stage(first.due, now)]}
-            </Text>
-          </View>
-          <Button {...focusAction(first.id)} />
-          {expandedId === first.id && taskActions(first)}
-        </Card>
-      ) : (
-        <Card>
-          <Text accessibilityRole="header" style={styles.title}>남은 할 일이 없어요</Text>
-          <Label>오른쪽 아래 +를 눌러 새 할 일을 등록해 보세요.</Label>
-        </Card>
-      )}
-
-      <View style={styles.drawer}>
-        <Pressable accessibilityRole="button" accessibilityLabel="할 일 관리"
-          accessibilityState={{ expanded: drawerOpen }} onPress={() => setDrawerOpen(v => !v)}
-          style={({ pressed }) => [styles.drawerHead, pressed && styles.pressed]}>
-          <Text style={styles.drawerTitle}>할 일 관리</Text>
-          <Text style={styles.drawerCount}>
-            {updates ? "상태 " + updates + "건" : "다른 할 일 " + others.length + " · 완료 " + done.length}
-          </Text>
-          <Ionicons name={drawerOpen ? "chevron-up" : "chevron-down"} size={16} color={colors.muted} />
-        </Pressable>
-        {drawerOpen && <View style={styles.drawerBody}>
-          {others.map(task => (
-            <View key={task.id} style={styles.section}>
-              <Pressable accessibilityRole="button" accessibilityLabel={task.title + " 더보기"}
-                accessibilityState={{ expanded: expandedId === task.id }}
-                onPress={() => setExpandedId(expandedId === task.id ? undefined : task.id)}
-                style={styles.taskRow}>
-                <View style={styles.taskLabel}>
-                  <Text style={styles.drawerTitle}>{task.title}</Text>
-                  <Text style={styles.secondary}>{characterInfo(data, task.character).name}{isRunaway(data, task.character) ? " · 자리 비움" : ""} · {deadlineTime.format(task.due)}</Text>
-                </View>
-                <Ionicons name="ellipsis-horizontal" size={21} color={colors.muted} />
-              </Pressable>
-              {expandedId === task.id && taskActions(task)}
-            </View>
-          ))}
-          {missing.map(state => (
-            <View key={"missing-" + state.characterId} style={styles.section}>
-              <Text style={styles.drawerTitle}>{characterInfo(data, state.characterId).name} · 잠시 자리 비움</Text>
-              <Label>{deadlineTime.format(state.missingSince! + gracePeriod)}까지 담당 할 일을 기한 내에 완료하면 돌아와요.</Label>
-            </View>
-          ))}
-          {loan && loanTask && <View style={styles.section}>
-            <Text style={styles.drawerTitle}>도파민 사채 진행 중</Text>
-            <Label>{loanTask.title} · {deadlineTime.format(loan.returnAt)}에 복귀</Label>
-            <Label>빌린 15분 · 복귀 직후와 5분 뒤에 이자를 받아요.</Label>
-          </View>}
-          {runaways.map(state => {
-            const info = characterInfo(data, state.characterId);
-            const mission = activeMission(data, state.characterId);
-            return (
-              <View key={"runaway-" + state.characterId} style={styles.section}>
-                <Text style={styles.drawerTitle}>{withJosa(info.name, "이/가")} 나갔어요</Text>
-                <Label>{farewellFor(info)}</Label>
-                <Label>{mission ? "복귀 미션 · " + mission.title : "작은 미션 하나만 인증하면 돌아와요."}</Label>
-                <Button secondary title={mission ? "복귀 미션 인증하기" : "복귀 미션 고르기"}
-                  onPress={() => router.push({ pathname: "/mission/[characterId]", params: { characterId: state.characterId } })} />
+      <View style={styles.hero}>
+        <WalkingCharacterStage info={roam} stage={roamStage}
+          mode={roamRunaway ? "runaway" : roamTask ? "walk" : "idle"} roasts={roamRoasts} />
+        {first ? (
+          <View style={styles.note}>
+            <View style={styles.between}>
+              <View style={styles.speaker}>
+                <View style={[styles.dot, (firstRunaway || roamStage === "frenzy") && styles.urgentDot]} />
+                <Text style={styles.speakerText}>
+                  {roam.name} · {firstRunaway ? "자리 비움" : moods[roamStage]}
+                </Text>
               </View>
-            );
-          })}
-          <View style={styles.section}>
-            <Button secondary title={showDone ? "완료한 일 접기" : "완료한 일 " + done.length + "건 보기"}
-              onPress={() => setShowDone(v => !v)} />
-            {showDone && done.length === 0 && <Label>아직 완료한 일이 없어요.</Label>}
-            {showDone && done.map(task => (
+              <Pressable accessibilityRole="button" accessibilityLabel={first.title + " 더보기"}
+                accessibilityState={{ expanded: expandedId === first.id }}
+                onPress={() => setExpandedId(expandedId === first.id ? undefined : first.id)}
+                style={({ pressed }) => [styles.more, pressed && styles.pressed]}>
+                <Ionicons name="ellipsis-horizontal" size={22} color={colors.muted} />
+              </Pressable>
+            </View>
+            <View style={styles.taskHeading}>
+              <Text style={styles.eyebrow}>지금 해야 할 일</Text>
+              <Text accessibilityRole="header" style={styles.title}>{first.title}</Text>
+            </View>
+            <View style={styles.countdown}>
+              <Text style={styles.deadlineLabel}>{first.due < now ? "마감 초과" : "마감까지"}</Text>
+              <Text style={[styles.time, first.due < now && { color: colors.danger }]}>
+                {remainingTime(first.due, now)}
+              </Text>
+            </View>
+            <Button {...focusAction(first.id)} />
+            {expandedId === first.id && taskActions(first)}
+          </View>
+        ) : (
+          <View style={styles.note}>
+            <Text accessibilityRole="header" style={styles.title}>남은 할 일이 없어요</Text>
+            <Label>아래 +를 눌러 새 할 일을 등록해 보세요.</Label>
+          </View>
+        )}
+      </View>
+
+      <View style={styles.tools}>
+        <View style={styles.drawer}>
+          <Pressable accessibilityRole="button" accessibilityLabel="할 일 관리"
+            accessibilityState={{ expanded: drawerOpen }} onPress={() => setDrawerOpen(v => !v)}
+            style={({ pressed }) => [styles.drawerHead, pressed && styles.pressed]}>
+            <Text style={styles.drawerTitle}>할 일 관리</Text>
+            <Text style={styles.drawerCount}>
+              {updates ? "상태 " + updates + "건" : "다른 할 일 " + others.length + " · 완료 " + done.length}
+            </Text>
+            <Ionicons name={drawerOpen ? "chevron-up" : "chevron-down"} size={16} color={colors.muted} />
+          </Pressable>
+          {drawerOpen && <View style={styles.drawerBody}>
+            {others.map(task => (
               <View key={task.id} style={styles.section}>
-                <Text style={styles.drawerTitle}>{task.title}</Text>
-                <Text style={styles.secondary}>{task.completion!.at > task.due ? "지각 완료" : "완료"} · {deadlineTime.format(task.completion!.at)}</Text>
-                <View style={row}>
-                  <Button secondary title="내 인증 보기" onPress={() => router.push({ pathname: "/report", params: { taskId: task.id } })} />
-                  <Button secondary title="완료 취소" onPress={() => undo(task)} />
-                </View>
+                <Pressable accessibilityRole="button" accessibilityLabel={task.title + " 더보기"}
+                  accessibilityState={{ expanded: expandedId === task.id }}
+                  onPress={() => setExpandedId(expandedId === task.id ? undefined : task.id)}
+                  style={styles.taskRow}>
+                  <View style={styles.taskLabel}>
+                    <Text style={styles.drawerTitle}>{task.title}</Text>
+                    <Text style={styles.secondary}>{characterInfo(data, task.character).name}{isRunaway(data, task.character) ? " · 자리 비움" : ""} · {deadlineTime.format(task.due)}</Text>
+                  </View>
+                  <Ionicons name="ellipsis-horizontal" size={21} color={colors.muted} />
+                </Pressable>
+                {expandedId === task.id && taskActions(task)}
               </View>
             ))}
-          </View>
-          <Button secondary title="오늘 반복" onPress={() => router.push({ pathname: "/tasks/new", params: { repeat: "daily" } })} />
-          <Button title="새 할 일 등록" onPress={() => router.push("/tasks/new")} />
-        </View>}
+            {missing.map(state => (
+              <View key={"missing-" + state.characterId} style={styles.section}>
+                <Text style={styles.drawerTitle}>{characterInfo(data, state.characterId).name} · 잠시 자리 비움</Text>
+                <Label>{deadlineTime.format(state.missingSince! + gracePeriod)}까지 담당 할 일을 기한 내에 완료하면 돌아와요.</Label>
+              </View>
+            ))}
+            {loan && loanTask && <View style={styles.section}>
+              <Text style={styles.drawerTitle}>도파민 사채 진행 중</Text>
+              <Label>{loanTask.title} · {deadlineTime.format(loan.returnAt)}에 복귀</Label>
+              <Label>빌린 15분 · 복귀 직후와 5분 뒤에 이자를 받아요.</Label>
+            </View>}
+            {runaways.map(state => {
+              const info = characterInfo(data, state.characterId);
+              const mission = activeMission(data, state.characterId);
+              return (
+                <View key={"runaway-" + state.characterId} style={styles.section}>
+                  <Text style={styles.drawerTitle}>{withJosa(info.name, "이/가")} 나갔어요</Text>
+                  <Label>{farewellFor(info)}</Label>
+                  <Label>{mission ? "복귀 미션 · " + mission.title : "작은 미션 하나만 인증하면 돌아와요."}</Label>
+                  <Button secondary title={mission ? "복귀 미션 인증하기" : "복귀 미션 고르기"}
+                    onPress={() => router.push({ pathname: "/mission/[characterId]", params: { characterId: state.characterId } })} />
+                </View>
+              );
+            })}
+            <View style={styles.section}>
+              <Button secondary title={showDone ? "완료한 일 접기" : "완료한 일 " + done.length + "건 보기"}
+                onPress={() => setShowDone(v => !v)} />
+              {showDone && done.length === 0 && <Label>아직 완료한 일이 없어요.</Label>}
+              {showDone && done.map(task => (
+                <View key={task.id} style={styles.section}>
+                  <Text style={styles.drawerTitle}>{task.title}</Text>
+                  <Text style={styles.secondary}>{task.completion!.at > task.due ? "지각 완료" : "완료"} · {deadlineTime.format(task.completion!.at)}</Text>
+                  <View style={row}>
+                    <Button secondary title="내 인증 보기" onPress={() => router.push({ pathname: "/report", params: { taskId: task.id } })} />
+                    <Button secondary title="완료 취소" onPress={() => undo(task)} />
+                  </View>
+                </View>
+              ))}
+            </View>
+            <Button secondary title="오늘 반복" onPress={() => router.push({ pathname: "/tasks/new", params: { repeat: "daily" } })} />
+            <Button title="새 할 일 등록" onPress={() => router.push("/tasks/new")} />
+          </View>}
+        </View>
+        {!drawerOpen && <Pressable accessibilityRole="button" accessibilityLabel="할 일 등록"
+          onPress={() => router.push("/tasks/new")}
+          style={({ pressed }) => [styles.add, pressed && styles.pressed]}>
+          <Ionicons name="add" size={24} color={colors.accentInk} />
+        </Pressable>}
       </View>
     </Page>
   );
 }
 
 const styles = StyleSheet.create({
+  page: { paddingTop: 12, paddingBottom: 12, gap: 12 },
+  header: { flexDirection: "row", alignItems: "center", gap: 8 },
+  wordmark: { flex: 1, flexDirection: "row", gap: 7, alignItems: "center" },
+  logo: { width: 36, height: 36, borderRadius: 10 },
+  brand: { flexShrink: 1, color: colors.text, fontWeight: "900", fontSize: 23, letterSpacing: -1.4 },
   between: { flexDirection: "row", justifyContent: "space-between", alignItems: "center", gap: 8 },
-  streak: { flexShrink: 1, borderRadius: 18, backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.border, paddingVertical: 6, paddingHorizontal: 11 },
-  streakText: { color: colors.text, fontSize: 13, fontWeight: "700" },
+  streak: { flexDirection: "row", alignItems: "center", gap: 4, borderRadius: 18, backgroundColor: colors.primaryTint, paddingVertical: 7, paddingHorizontal: 10 },
+  streakText: { color: colors.accentInk, fontSize: 14, fontWeight: "700" },
+  hero: { backgroundColor: colors.surface, borderRadius: 24, borderWidth: 1, borderColor: colors.border, overflow: "hidden" },
+  note: { backgroundColor: colors.surface, borderTopWidth: 1, borderColor: colors.border, paddingHorizontal: 18, paddingVertical: 16, gap: 10 },
+  speaker: { flexShrink: 1, flexDirection: "row", alignItems: "center", gap: 6, backgroundColor: colors.background, borderRadius: 12, paddingHorizontal: 10, paddingVertical: 4 },
+  dot: { width: 7, height: 7, borderRadius: 4, backgroundColor: colors.primary },
+  urgentDot: { backgroundColor: colors.danger },
+  speakerText: { flexShrink: 1, color: colors.text, fontSize: 14, fontWeight: "700" },
+  taskHeading: { gap: 2 },
+  tools: { flexDirection: "row", alignItems: "flex-start", gap: 10 },
   iconButton: { width: 44, height: 44, borderRadius: 22, backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.border, alignItems: "center", justifyContent: "center" },
   more: { minWidth: 44, minHeight: 44, marginVertical: -9, alignItems: "center", justifyContent: "center" },
-  eyebrow: { fontSize: 13, fontWeight: "700", color: colors.primary },
+  eyebrow: { fontSize: 14, fontWeight: "700", color: colors.accentInk },
   title: { fontSize: 28, fontWeight: "800", letterSpacing: -0.8, color: colors.text },
   countdown: { flexDirection: "row", flexWrap: "wrap", alignItems: "baseline", gap: 7 },
   deadlineLabel: { fontSize: 14, fontWeight: "600", color: colors.muted },
-  time: { ...numericFont, fontSize: 23, fontWeight: "700", letterSpacing: -0.6, fontVariant: ["tabular-nums"], color: colors.text },
-  badge: { borderRadius: 9, overflow: "hidden", backgroundColor: colors.background, paddingVertical: 4, paddingHorizontal: 9, fontSize: 13, fontWeight: "600", color: colors.text },
+  time: { ...numericFont, fontSize: 34, fontWeight: "800", letterSpacing: -1, fontVariant: ["tabular-nums"], color: colors.text },
   actions: { gap: 10, borderTopWidth: 1, borderColor: colors.border, paddingTop: 12 },
-  drawer: { borderWidth: 1, borderColor: colors.border, backgroundColor: colors.surface, borderRadius: 16, overflow: "hidden" },
+  drawer: { flex: 1, borderWidth: 1, borderColor: colors.border, backgroundColor: colors.surface, borderRadius: 16, overflow: "hidden" },
   drawerHead: { minHeight: 48, flexDirection: "row", alignItems: "center", flexWrap: "wrap", gap: 10, paddingHorizontal: 16, paddingVertical: 12 },
   drawerTitle: { flexShrink: 1, color: colors.text, fontSize: 16, fontWeight: "700" },
   drawerCount: { marginLeft: "auto", color: colors.muted, fontSize: 13, flexShrink: 1 },
@@ -340,6 +357,7 @@ const styles = StyleSheet.create({
   taskRow: { minHeight: 44, flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: 10 },
   taskLabel: { flex: 1, gap: 4 },
   secondary: { fontSize: 14, color: colors.muted },
-  add: { width: 56, height: 56, borderRadius: 28, backgroundColor: colors.primary, alignItems: "center", justifyContent: "center", elevation: 4, shadowColor: colors.text, shadowOffset: { width: 0, height: 3 }, shadowOpacity: 0.16, shadowRadius: 5 },
+  add: { width: 48, height: 48, borderRadius: 24, backgroundColor: colors.primaryTint,
+    borderWidth: 1, borderColor: colors.border, alignItems: "center", justifyContent: "center" },
   pressed: { opacity: 0.7 },
 });

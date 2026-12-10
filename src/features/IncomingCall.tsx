@@ -11,7 +11,7 @@ import * as Haptics from "expo-haptics";
 import type { CharacterInfo } from "../content/characters";
 import { line } from "../content/select";
 import { CharacterAvatar } from "./CharacterAvatar";
-import { numericFont } from "./theme";
+import { colors, darkScreen, numericFont } from "./theme";
 import { useClock } from "./ui";
 
 interface CallProps {
@@ -215,34 +215,34 @@ export function IncomingCall({
 }
 
 const styles = StyleSheet.create({
-  screen: { flex: 1, backgroundColor: "#0F172A" },
+  screen: { flex: 1, backgroundColor: darkScreen.background },
   scroll: { flexGrow: 1, alignItems: "center" },
   content: { width: "100%", maxWidth: 520, flexGrow: 1, paddingHorizontal: 24, paddingTop: 26, paddingBottom: 28 },
   status: { alignSelf: "center", flexDirection: "row", alignItems: "center", gap: 8 },
-  statusDot: { width: 7, height: 7, borderRadius: 4, backgroundColor: "#77A1FF" },
+  statusDot: { width: 7, height: 7, borderRadius: 4, backgroundColor: colors.primary },
   statusText: { fontSize: 14, fontWeight: "600", color: "#CBD5E1" },
   details: { flexGrow: 1, width: "100%", alignItems: "center", justifyContent: "center", paddingVertical: 28 },
   portraitArea: { width: 202, height: 202, alignItems: "center", justifyContent: "center", marginBottom: 16 },
   portrait: { width: 168, height: 168, borderRadius: 84, overflow: "hidden", backgroundColor: "#263751" },
-  halo: { position: "absolute", width: 186, height: 186, borderRadius: 93, borderWidth: 1, borderColor: "#48628B", backgroundColor: "#1E293B" },
-  name: { color: "#F8FAFC", fontSize: 36, fontWeight: "800", textAlign: "center", letterSpacing: -1 },
-  title: { color: "#E2E8F0", fontSize: 19, fontWeight: "600", textAlign: "center", marginTop: 12 },
-  clock: { ...numericFont, color: "#A9C5FF", fontSize: 15, fontWeight: "600", fontVariant: ["tabular-nums"], textAlign: "center", marginTop: 6 },
-  bubble: { alignSelf: "stretch", marginTop: 24, backgroundColor: "#1E293B", borderWidth: 1, borderColor: "#334155", borderRadius: 20, borderTopLeftRadius: 5, padding: 16 },
-  speech: { color: "#F8FAFC", fontSize: 17, lineHeight: 26 },
+  halo: { position: "absolute", width: 186, height: 186, borderRadius: 93, borderWidth: 1, borderColor: "#48628B", backgroundColor: darkScreen.panel },
+  name: { color: darkScreen.text, fontSize: 36, fontWeight: "800", textAlign: "center", letterSpacing: -1 },
+  title: { color: darkScreen.secondaryText, fontSize: 19, fontWeight: "600", textAlign: "center", marginTop: 12 },
+  clock: { ...numericFont, color: colors.primaryTint, fontSize: 15, fontWeight: "600", fontVariant: ["tabular-nums"], textAlign: "center", marginTop: 6 },
+  bubble: { alignSelf: "stretch", marginTop: 24, backgroundColor: darkScreen.panel, borderWidth: 1, borderColor: darkScreen.border, borderRadius: 20, borderTopLeftRadius: 5, padding: 16 },
+  speech: { color: darkScreen.text, fontSize: 17, lineHeight: 26 },
   ringActions: { flexDirection: "row", justifyContent: "space-evenly", gap: 12, paddingBottom: 8 },
   ringControl: { flex: 1, maxWidth: 140, alignItems: "center", gap: 10 },
   roundButton: { alignItems: "center", justifyContent: "center", width: 68, height: 68, borderRadius: 34 },
-  green: { backgroundColor: "#16A34A" },
-  red: { backgroundColor: "#FF4D4F" },
+  green: { backgroundColor: colors.success },
+  red: { backgroundColor: colors.danger },
   hangUp: { transform: [{ rotate: "135deg" }] },
-  controlLabel: { color: "#F8FAFC", fontSize: 15, fontWeight: "600", textAlign: "center" },
+  controlLabel: { color: darkScreen.text, fontSize: 15, fontWeight: "600", textAlign: "center" },
   actions: { width: "100%", gap: 8 },
-  focusButton: { minHeight: 52, borderRadius: 14, alignItems: "center", justifyContent: "center", backgroundColor: "#2B6CF6", padding: 12 },
-  focusLabel: { color: "white", fontWeight: "700", fontSize: 17, textAlign: "center" },
+  focusButton: { minHeight: 52, borderRadius: 14, alignItems: "center", justifyContent: "center", backgroundColor: colors.primary, padding: 12 },
+  focusLabel: { color: colors.onPrimary, fontWeight: "700", fontSize: 17, textAlign: "center" },
   secondaryActions: { flexDirection: "row", flexWrap: "wrap", justifyContent: "center", gap: 8 },
-  secondaryButton: { flexGrow: 1, minHeight: 48, justifyContent: "center", alignItems: "center", paddingHorizontal: 12, paddingVertical: 8, borderRadius: 14, backgroundColor: "#1E293B" },
-  secondaryLabel: { color: "#E2E8F0", fontSize: 15, fontWeight: "600", textAlign: "center" },
+  secondaryButton: { flexGrow: 1, minHeight: 48, justifyContent: "center", alignItems: "center", paddingHorizontal: 12, paddingVertical: 8, borderRadius: 14, backgroundColor: darkScreen.panel },
+  secondaryLabel: { color: darkScreen.secondaryText, fontSize: 15, fontWeight: "600", textAlign: "center" },
   endLabel: { color: "#FF9D9E" },
   dim: { opacity: 0.65 },
 });

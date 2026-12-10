@@ -40,13 +40,13 @@ export const stageMotion = {
 /** 할 일이 없을 때는 calm보다 더 느릿하게 산책한다(등록할 거리를 기다리는 속도). */
 const idleMotion = { stride: 12000, hop: 900, hopHeight: 3, lean: 2, pause: 900 };
 
-export const walkingStageHeight = 232;
-const figureWidth = 172;
-const figureHeight = 172;
+export const walkingStageHeight = 272;
+const figureWidth = 228;
+const figureHeight = 228;
 const edge = 8;
-const groundLine = 18;
+const groundLine = 13;
 // 기본 전신 PNG에는 발끝 아래 투명 여백이 있다.
-const assetFootInset = 22;
+const assetFootInset = 24;
 
 export interface WalkingCharacterStageProps {
   info: CharacterInfo;
@@ -256,7 +256,7 @@ export function WalkingCharacterStage({
       testID="walking-stage"
       accessible={false}
       onLayout={(e) => setMeasured(Math.round(e.nativeEvent.layout.width))}
-      style={[styles.stage, mode === "runaway" && styles.emptyStage]}
+      style={[styles.stage, info.photoUri && styles.photoStage, mode === "runaway" && styles.emptyStage]}
     >
       {mode === "runaway" ? (
         <View style={styles.empty}>
@@ -266,6 +266,7 @@ export function WalkingCharacterStage({
         </View>
       ) : (
         <>
+          <View pointerEvents="none" style={styles.spotlight} />
           <View pointerEvents="none" style={styles.floor} />
           <View style={[styles.bubble, { width: bubbleWidth }]}>
             <Text accessibilityLiveRegion="polite" style={styles.quote}>{text}</Text>
@@ -302,18 +303,23 @@ export function WalkingCharacterStage({
 const styles = StyleSheet.create({
   stage: {
     minHeight: walkingStageHeight, alignItems: "center", paddingTop: 12,
-    paddingBottom: figureHeight + 7, borderRadius: 24, overflow: "hidden",
+    paddingBottom: figureHeight - assetFootInset - 8, overflow: "hidden",
     backgroundColor: colors.primaryTint,
+  },
+  photoStage: { paddingBottom: figureHeight + groundLine + 12 },
+  spotlight: {
+    position: "absolute", bottom: -96, width: 288, height: 288, borderRadius: 144,
+    backgroundColor: colors.background, opacity: 0.78,
   },
   floor: {
     position: "absolute", bottom: -88, left: "-10%", width: "120%", height: 114,
-    borderTopLeftRadius: "50%", borderTopRightRadius: "50%", backgroundColor: "#DFE9FB",
+    borderTopLeftRadius: "50%", borderTopRightRadius: "50%", backgroundColor: colors.border,
   },
   bubble: {
-    borderRadius: 16, backgroundColor: colors.surface, paddingHorizontal: 15,
+    borderRadius: 16, borderWidth: 1, borderColor: colors.border, backgroundColor: colors.surface, paddingHorizontal: 15,
     paddingVertical: 10, alignItems: "center",
   },
-  quote: { color: colors.text, textAlign: "center", fontSize: 15, fontWeight: "600", lineHeight: 21 },
+  quote: { color: colors.text, textAlign: "center", fontSize: 17, fontWeight: "700", lineHeight: 24 },
   tail: {
     position: "absolute", bottom: -4, width: 10, height: 10,
     backgroundColor: colors.surface, transform: [{ rotate: "45deg" }],
@@ -321,7 +327,7 @@ const styles = StyleSheet.create({
   shadowTrack: {
     position: "absolute", left: edge, bottom: groundLine - 3, width: figureWidth, alignItems: "center",
   },
-  shadow: { width: 65, height: 7, borderRadius: "50%", backgroundColor: "#C4D3EE" },
+  shadow: { width: 76, height: 7, borderRadius: "50%", backgroundColor: colors.muted, opacity: 0.2 },
   figure: { position: "absolute", left: edge, width: figureWidth, height: figureHeight },
   emptyStage: { padding: 16, paddingBottom: 16, justifyContent: "center", backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.border },
   empty: { alignItems: "center", gap: 8 },
