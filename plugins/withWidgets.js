@@ -75,7 +75,7 @@ function withWidgetReceiver(config) {
 
 module.exports = function withWidgets(config) {
   config = withPlugins(config, [
-    ["@bacons/apple-targets", { root: "./native-widgets/ios", appleTeamId: process.env.APPLE_TEAM_ID || config.ios?.appleTeamId }],
+    ["@bacons/apple-targets", { root: "./native-widgets/ios" }],
   ]);
   config = withWidgetSources(config);
   config = withWidgetReceiver(config);

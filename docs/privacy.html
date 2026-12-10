@@ -1,0 +1,73 @@
+<!doctype html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>개인정보처리방침 · 제발좀해</title>
+  <style>
+    * { box-sizing: border-box; }
+    body { margin: 0; background: #f6f8fc; color: #111827; font: 1rem/1.75 system-ui, sans-serif; overflow-wrap: anywhere; }
+    main { max-width: 46rem; margin: 0 auto; padding: clamp(1.25rem, 5vw, 3rem); background: white; }
+    h1 { margin: 0; font-size: clamp(1.5rem, 5vw, 2.25rem); line-height: 1.35; }
+    h2 { margin: 2rem 0 .5rem; font-size: 1.25rem; }
+    p, ul { margin: .5rem 0 1rem; }
+    ul { padding-inline-start: 1.4rem; }
+    li + li { margin-top: .3rem; }
+    a { color: #194ebd; text-underline-offset: .2em; }
+    nav { margin-top: 2rem; border-top: 1px solid #e5e9f2; padding-top: 1rem; }
+  </style>
+</head>
+<body>
+<main>
+<h1>제발좀해 — 개인정보처리방침</h1>
+<p>최종 수정: 2026-12-02</p>
+<p>《제발좀해》(이하 "앱")는 할 일의 마감을 놓치지 않도록 담당 캐릭터의 가짜 전화·알림·잔소리로 재촉하는 앱입니다. 이 문서는 앱이 어떤 정보를 어디에 두는지 설명합니다.</p>
+<h2>1. 수집하는 정보</h2>
+<p>앱은 <strong>회원가입·로그인을 받지 않습니다.</strong> 이름·전화번호·이메일·주민등록번호 같은 개인 식별 정보를 입력받지 않습니다.</p>
+<p>기기 안에서만 만들어지는 정보:</p>
+<ul>
+<li>할 일 제목·카테고리·마감 시각·담당 캐릭터</li>
+<li>완료 인증(즉석 촬영 사진, 집중 타이머 기록, 3초 양심 체크)</li>
+<li>마감 결과, 미루기·거절 횟수, 도망 횟수, 도파민 사채(딴짓 시간) 기록</li>
+<li>변명 유형(자유 입력에서 분류한 결과만 저장하며 <strong>변명 원문은 저장하지 않습니다</strong>)</li>
+<li>커스텀 캐릭터의 이름·사진·말투</li>
+<li>위젯 표시용 요약 값</li>
+</ul>
+<h2>2. 보관 위치와 전송</h2>
+<ul>
+<li>위 정보는 기기 내부 저장소(AsyncStorage, 문서 폴더)에만 저장됩니다.</li>
+<li>인증 사진·커스텀 캐릭터 사진은 기기 안에만 두며 앱 서버로 자동 전송하지 않습니다.</li>
+<li>변명 자유 입력은 기기 안에서 키워드로 분류하며, 원문을 외부로 전송하지 않습니다.</li>
+<li>마감·집중 알림은 기기의 로컬 알림으로 예약됩니다.</li>
+</ul>
+<h2>3. 결제</h2>
+<p>Pro 구독과 캐릭터 팩 결제는 Apple App Store·Google Play의 인앱 결제로 처리하며, 구매 권한 확인에 RevenueCat을 사용합니다. 이때 RevenueCat은 익명 앱 사용자 ID, 구매 영수증, 상품 식별자, 구매 시각 같은 결제 검증 정보를 처리할 수 있습니다. 카드번호 등 결제 수단 정보는 앱과 RevenueCat이 직접 받지 않고 스토어가 처리합니다.</p>
+<h2>4. 위젯</h2>
+<p>iOS 위젯은 앱과 같은 App Group(<code>group.app.deadline.guide</code>)의 저장 공간을 통해 오늘 마감 수·딴짓 빚·가장 가까운 마감 같은 요약 값만 읽습니다. 위젯에는 할 일 제목이 가장 가까운 1건만 표시되며, 인증 사진과 변명 원문은 표시하지 않습니다.</p>
+<h2>5. 권한</h2>
+<ul>
+<li>카메라: 완료 인증과 커스텀 캐릭터 사진 촬영 (선택)</li>
+<li>알림: 마감 전화·집중 종료·이자 재촉 알림 (선택)</li>
+<li>사진 추가: 사용자가 "사진에 저장"을 고를 때만 성적표 카드 저장 (선택)</li>
+</ul>
+<p>권한을 허용하지 않아도 앱의 나머지 기능은 동작합니다.</p>
+<h2>6. 보관 기간과 삭제</h2>
+<ul>
+<li>기록은 사용자가 기기에서 앱을 삭제할 때 함께 사라집니다.</li>
+<li>앱 안에서 할 일·완료 기록을 지우면 그에 딸린 집중·대출·마감 기록도 함께 지워집니다.</li>
+<li>앱 설정의 "데이터 초기화"는 기존 데이터를 백업한 뒤 빈 상태로 시작합니다.</li>
+</ul>
+<p>설정에서 JSON 백업을 내보내면 할 일과 완료 기록, 기기에 남은 인증·캐릭터 사진 및 알림 설정이 파일에 포함됩니다. 선택한 저장 위치 또는 공유 앱이 이 파일을 받습니다. 구매 권한은 백업으로 이전되지 않습니다.</p>
+<h2>7. 공유 카드</h2>
+<p>성적표 공유 카드에는 달성률·실패 수·미룬 횟수·도망 횟수·딴짓 빚·캐릭터 한줄평만 들어갑니다. 할 일 제목, 변명 원문, 인증 사진은 카드에 담지 않습니다. 이미지는 사용자가 공유하거나 저장을 선택할 때만 기기 밖으로 나갑니다.</p>
+<h2>8. 아동</h2>
+<p>앱은 만 14세 미만 아동을 대상으로 하지 않습니다.</p>
+<h2>9. 문의</h2>
+<ul>
+<li>이메일: <a href="mailto:cjen8436@gmail.com">cjen8436@gmail.com</a></li>
+</ul>
+<p>이 방침이 바뀌면 앱 업데이트와 함께 이 문서를 갱신합니다.</p>
+<nav aria-label="관련 정책"><a href="terms.html">이용약관</a></nav>
+</main>
+</body>
+</html>

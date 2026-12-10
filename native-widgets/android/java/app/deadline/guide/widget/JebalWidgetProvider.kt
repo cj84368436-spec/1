@@ -1,5 +1,6 @@
 package app.deadline.guide.widget
 
+import app.deadline.guide.MainActivity
 import app.deadline.guide.R
 import android.app.PendingIntent
 import android.appwidget.AppWidgetManager
@@ -39,15 +40,17 @@ class JebalWidgetProvider : AppWidgetProvider() {
           "오늘 마감 " + due + "건" + if (debt > 0) " · 딴짓 빚 " + debt + "분" else ""
         )
         val nearest = snap?.optJSONObject("nearest")
-        views.setTextViewText(
-          R.id.jebal_body,
-          if (nearest != null)
-            nearest.optString("title") + " · " + nearest.optInt("minutesLeft", 0) + "분 남음"
-          else snap?.optString("line", "오늘은 아직 조용해요.") ?: "오늘은 아직 조용해요."
-        )
+        val body = if (nearest != null) {
+          val minutes = nearest.optLong("minutesLeft", 0)
+          val remaining = if (minutes < 0) "${-minutes}분 초과" else "${minutes}분 남음"
+          "${nearest.optString("title")} · $remaining"
+        } else {
+          snap?.optString("line", "오늘은 아직 조용해요.") ?: "오늘은 아직 조용해요."
+        }
+        views.setTextViewText(R.id.jebal_body, body)
       }
       val link = snap?.optString("link", "jebaljomhae://home") ?: "jebaljomhae://home"
-      val intent = Intent(Intent.ACTION_VIEW, Uri.parse(link), context, Class.forName("app.deadline.guide.MainActivity"))
+      val intent = Intent(Intent.ACTION_VIEW, Uri.parse(link), context, MainActivity::class.java)
       val pending = PendingIntent.getActivity(
         context, 0, intent, PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
       )

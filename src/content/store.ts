@@ -79,15 +79,9 @@ export const customTones: { id: PresetCharacter; label: string; sample: string }
     { id: "ex", label: "전 애인 말투", sample: "역시. 알던 사람이라 놀랍지도 않네." },
   ];
 
-/**
- * 약관·방침 링크. 저장소 `docs/`에 함께 올린 문서를 가리킨다.
- * 스토어 심사에는 자체 도메인 페이지가 권장되므로 출시 전 교체 지점이다.
- */
 export const legalLinks = {
-  terms:
-    "https://github.com/cj84368436-spec/1/blob/main/docs/terms-of-service.md",
-  privacy:
-    "https://github.com/cj84368436-spec/1/blob/main/docs/privacy-policy.md",
+  terms: "https://cj84368436-spec.github.io/1/terms.html",
+  privacy: "https://cj84368436-spec.github.io/1/privacy.html",
 };
 
 export const storeCopy = {

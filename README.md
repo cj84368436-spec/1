@@ -55,5 +55,5 @@ npx expo export --platform android
    - 구독: `jebal_pro_monthly`, `jebal_pro_yearly` → entitlement `pro`
    - 단건: `jebal_pack_boss`, `jebal_pack_coach`, `jebal_pack_roommate`, `jebal_pack_ex` → 각 `pack_*` entitlement
 2. **위젯**은 prebuild 때 자동으로 포함된다. 서명된 내부 테스트 빌드에서 위젯 추가·갱신·딥링크를 확인한다.
-3. **약관·방침**: `src/content/store.ts`의 `legalLinks`를 배포 도메인 주소로 바꾼다.
+3. **약관·방침**은 [개인정보처리방침](docs/privacy.html)과 [이용약관](docs/terms.html)으로 제공한다. 정책 변경 시 같은 폴더의 원문 Markdown과 HTML을 함께 갱신한다. GitHub Pages는 `gh-pages` 브랜치 루트를 서비스한다. 웹 앱을 다시 배포할 때에는 배포 전에 `cp docs/{privacy,terms}.html dist/`로 두 문서를 웹 내보내기 결과에 포함한다.
 4. **알림 권한 문구·아이콘**: 스토어 제출용 아이콘·스플래시와 Android 정확한 알람 권한 안내를 확인한다.
