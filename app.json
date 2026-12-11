@@ -71,6 +71,9 @@
       "image": "./assets/splash-icon.png",
       "resizeMode": "contain",
       "backgroundColor": "#FAF6EE"
+    },
+    "experiments": {
+      "baseUrl": "/1"
     }
   }
 }
