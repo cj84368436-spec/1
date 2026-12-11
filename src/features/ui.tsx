@@ -140,7 +140,7 @@ const styles = StyleSheet.create({
   pressed: { opacity: 0.78 },
   // 꺼진 버튼도 글자가 읽히도록 흐리게 덮지 않고, 배경과 글자색만 낮춘다.
   disabled: { opacity: 1, backgroundColor: colors.primaryTint, borderColor: colors.border },
-  disabledLabel: { color: colors.muted },
+  disabledLabel: { color: "#5F544D" },
 });
 export const row = StyleSheet.create({
   wrap: { flexDirection: "row", flexWrap: "wrap", gap: 8 },

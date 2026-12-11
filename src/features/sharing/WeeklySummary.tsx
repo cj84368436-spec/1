@@ -1,4 +1,4 @@
-import { Text, View } from "react-native";
+import { Platform, Text, View } from "react-native";
 import { characterInfo } from "../../content/characters";
 import { CharacterAvatar } from "../CharacterAvatar";
 import { colors } from "../ui";
@@ -32,8 +32,10 @@ export function Score({ data, scale = 1, print = false }: SummaryProps) {
       </View>
       <View style={{ flex: 1, minWidth: 0 }}>
         <Text allowFontScaling={!print} style={{ color: colors.muted, fontSize: 13 * scale, fontWeight: "700" }}>이번 주 달성률</Text>
-        <Text numberOfLines={1} adjustsFontSizeToFit allowFontScaling={!print}
-          style={{ ...numericFont, color: colors.text, fontSize: (data.grade ? 46 : 28) * scale,
+        {/* 웹은 adjustsFontSizeToFit을 지원하지 않아 글자가 잘리므로, 글자 수에 맞춰 크기를 정한다. */}
+        <Text numberOfLines={1} adjustsFontSizeToFit={Platform.OS !== "web"} allowFontScaling={!print}
+          style={{ ...numericFont, color: colors.text,
+            fontSize: (data.grade ? (data.rate.length > 3 ? 34 : 46) : 28) * scale,
             letterSpacing: -1.5 * scale, fontWeight: "900", includeFontPadding: false }}>{data.rate}</Text>
       </View>
       <CharacterAvatar info={info} stage={stage} size={81 * scale} />

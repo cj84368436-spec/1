@@ -252,6 +252,14 @@ export default function Home() {
                 {remainingTime(first.due, now)}
               </Text>
             </View>
+            {(first.deferredUntil ?? 0) > now && (
+              <View style={styles.deferred}>
+                <Ionicons name="hourglass-outline" size={15} color={colors.accentInk} />
+                <Text style={styles.deferredText}>
+                  딴짓 빌림 · {deadlineTime.format(first.deferredUntil!)}에 복귀
+                </Text>
+              </View>
+            )}
             <Button {...focusAction(first.id)} />
           </View>
         ) : (
@@ -423,6 +431,9 @@ const styles = StyleSheet.create({
   add: { width: 48, height: 48, borderRadius: 24, backgroundColor: colors.primaryTint,
     borderWidth: 1, borderColor: colors.border, alignItems: "center", justifyContent: "center" },
   pressed: { opacity: 0.7 },
+  deferred: { alignSelf: "flex-start", flexDirection: "row", alignItems: "center", gap: 6,
+    backgroundColor: colors.primaryTint, borderRadius: 10, paddingHorizontal: 10, paddingVertical: 6 },
+  deferredText: { color: colors.accentInk, fontSize: 13, fontWeight: "700" },
   sheetWrap: { flex: 1, justifyContent: "flex-end" },
   backdrop: { ...StyleSheet.absoluteFillObject, backgroundColor: "rgba(30,22,17,0.38)" },
   sheet: {

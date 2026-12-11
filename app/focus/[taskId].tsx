@@ -122,7 +122,7 @@ export default function Focus() {
             <CharacterAvatar
               info={info}
               stage={finished ? "calm" : "frenzy"}
-              size={96}
+              size={124}
               face="👀"
             />
           )}

@@ -301,7 +301,7 @@ export default function NewTask() {
           </View>
         </View>}
       </View>
-      <Button title={task ? "변경 저장" : "등록하기"} disabled={saving || (picking && Platform.OS !== "web")} onPress={save} />
+      <Button title={task ? "변경 저장" : "등록하기"} disabled={saving || !title.trim() || (picking && Platform.OS !== "web")} onPress={save} />
       <Button variant="ghost" title={first ? "체험으로 돌아가기" : "홈으로"} disabled={saving}
         onPress={() => router.replace(first ? "/onboarding" : "/home")} />
     </Page>
