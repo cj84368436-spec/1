@@ -1,5 +1,5 @@
 import { useEffect, useRef } from "react";
-import { AppState } from "react-native";
+import { AppState, Platform } from "react-native";
 import { router, usePathname } from "expo-router";
 import * as N from "expo-notifications";
 import { claimForegroundCall, claimNotification, syncCallSchedule, accountBackgroundCalls } from "./callSchedule";
@@ -152,6 +152,9 @@ export function useLifecycle(banner: (message: string) => void) {
     };
   }, [path, banner]);
   useEffect(() => {
+    // 웹에는 네이티브 알림 응답이 없다. expo-notifications의 웹 스텁이 던지는 예외로
+    // 미리보기 전체가 백지가 되지 않도록 여기서 멈춘다.
+    if (Platform.OS === "web") return;
     const seen = new Set<string>();
     async function open(r: N.NotificationResponse | null) {
       if (!r) return;

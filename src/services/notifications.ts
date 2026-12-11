@@ -5,6 +5,12 @@ import { deadlineCallAt, quietAt } from "../domain/callPolicy";
 import { characterInfo } from "../content/characters";
 import { excuseReplies, interestLines } from "../content/excuses";
 
+/**
+ * 웹 미리보기에는 네이티브 알림이 없다. expo-notifications의 웹 스텁은 예약·취소에서
+ * 예외를 던져 화면마다 "처리하지 못했어요" 경고가 뜨므로, 웹에서는 조용히 건너뛴다.
+ */
+const web = () => Platform?.OS === "web";
+
 const channelId = "jebal";
 export const deadlineCategoryId = "jebal-deadline";
 
@@ -43,6 +49,7 @@ export async function setupCategories() {
 }
 
 export async function permission() {
+  if (web()) return true;
   if (Platform.OS === "android")
     await N.setNotificationChannelAsync(channelId, {
       name: "마감과 집중",
@@ -57,13 +64,16 @@ export async function permission() {
 }
 
 export async function nativePermissionGranted() {
+  if (web()) return true;
   return (await N.getPermissionsAsync()).granted;
 }
 
-export const pendingNotifications = () => N.getAllScheduledNotificationsAsync();
+export const pendingNotifications = () =>
+  web() ? Promise.resolve([]) : N.getAllScheduledNotificationsAsync();
 
 /** 마감 전화 예약. 도파민 사채로 빌린 동안은 유예가 끝난 뒤로 미룬다. */
 export function remind(data: AppDataV2, task: Task, occurrence?: string, snoozed = false) {
+  if (web()) return Promise.resolve(undefined);
   const now = Date.now();
   if (snoozed && !task.snooze) return Promise.resolve(undefined);
   const at = snoozed ? Math.max(task.snooze!.at, task.deferredUntil ?? 0) : deadlineCallAt(task);
@@ -93,7 +103,7 @@ export function focusDone(
   end: number,
   sessionId?: string,
 ) {
-  if (!data.settings.enabled) return Promise.resolve(undefined);
+  if (web() || !data.settings.enabled) return Promise.resolve(undefined);
   return N.scheduleNotificationAsync({
     content: {
       title: characterInfo(data, task.character).name + " · 집중 끝",
@@ -114,7 +124,7 @@ export function warn(
   task: Task,
   message: string,
 ) {
-  if (!data.settings.enabled || task.callsMuted || quietAt(data.settings, Date.now())) return Promise.resolve(undefined);
+  if (web() || !data.settings.enabled || task.callsMuted || quietAt(data.settings, Date.now())) return Promise.resolve(undefined);
   return N.scheduleNotificationAsync({
     content: {
       title: characterInfo(data, task.character).name,
@@ -134,7 +144,7 @@ export function loanInterest(
   tick: LoanTick,
   occurrence?: string,
 ) {
-  if (!data.settings.enabled || task.callsMuted) return Promise.resolve(undefined);
+  if (web() || !data.settings.enabled || task.callsMuted) return Promise.resolve(undefined);
   const info = characterInfo(data, loan.characterId);
   const reply = excuseReplies[info.tone].tired;
   const interest = interestLines[info.tone];
@@ -163,5 +173,6 @@ export function loanInterest(
 }
 
 export async function cancel(id?: string) {
+  if (web()) return;
   if (id) await N.cancelScheduledNotificationAsync(id);
 }
