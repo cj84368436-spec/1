@@ -93,3 +93,16 @@ test("네이티브 모듈이 없어도 스냅샷을 저장·복원한다", async
   await writeWidget(snapshot);
   await expect(readWidget()).resolves.toEqual(snapshot);
 });
+
+test("위젯은 갚은 빚은 빼고, 마감 시각을 함께 담아 스스로 남은 시간을 다시 센다", () => {
+  const d = data({
+    tasks: [task({ id: "a", due: today })],
+    loans: [
+      loan({ id: "repaid", takenAt: NOW - 3600000, closedAt: NOW - 1000, closedReason: "repaid" }),
+      loan({ id: "open", takenAt: NOW - 1000 }),
+    ],
+  });
+  const widget = buildWidget(d, NOW);
+  expect(widget.debtMinutes).toBe(15);
+  expect(widget.nearest?.due).toBe(today);
+});

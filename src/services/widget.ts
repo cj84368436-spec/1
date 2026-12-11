@@ -1,12 +1,12 @@
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import { AppDataV2, WidgetSnapshot } from "../domain/types";
-import { borrowedMinutes } from "../domain/loans";
+import { remainingDebtMinutes } from "../domain/loans";
 import { runawayCharacters } from "../domain/state";
 import { characterInfo } from "../content/characters";
 import { missionOptions, missionTitle } from "../content/missions";
 import { withJosa } from "../content/josa";
 import { line } from "../content/select";
-import { stage, weekRange } from "../domain/rules";
+import { stage } from "../domain/rules";
 
 const widgetKey = "jebal:widget";
 
@@ -23,7 +23,6 @@ export function buildWidget(data: AppDataV2, now: number): WidgetSnapshot {
   const dueToday = data.tasks.filter(
     (t) => !t.completion && t.due >= from && t.due < tomorrow,
   ).length;
-  const { start, end } = weekRange(now);
   const nearest = data.tasks
     .filter((t) => !t.completion)
     .sort((a, b) => a.due - b.due)[0];
@@ -41,13 +40,14 @@ export function buildWidget(data: AppDataV2, now: number): WidgetSnapshot {
   return {
     generatedAt: now,
     dueToday,
-    debtMinutes: borrowedMinutes(data, start, end),
+    debtMinutes: remainingDebtMinutes(data, now),
     ...(nearest && info
       ? {
           nearest: {
             taskId: nearest.id,
             title: nearest.title,
             minutesLeft: Math.ceil((nearest.due - now) / 60000),
+            due: nearest.due,
             characterId: nearest.character,
           },
         }

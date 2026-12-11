@@ -307,3 +307,10 @@ test("재시작해도 체험 종료 시각과 실제 할 일의 2분 세션이 �
   await store.hydrate();
   expect(store.snapshot()).toEqual(saved);
 });
+
+test("앱 이름이 '마감지도'이던 시절 키(deadline-guide:v1)도 v2로 이관한다", async () => {
+  const { storage, store } = fresh();
+  await storage.setItem("deadline-guide:v1", JSON.stringify(v1));
+  await expect(store.hydrate()).resolves.toBe("migrated");
+  expect(store.snapshot().tasks.map((t) => t.id)).toEqual(["t1", "t2"]);
+});

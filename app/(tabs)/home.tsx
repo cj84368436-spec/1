@@ -1,5 +1,15 @@
 import { useState } from "react";
-import { Alert, Image, Pressable, StyleSheet, Text, View } from "react-native";
+import {
+  Alert,
+  Image,
+  Modal,
+  Pressable,
+  ScrollView,
+  StyleSheet,
+  Text,
+  View,
+} from "react-native";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { router } from "expo-router";
 import Ionicons from "@expo/vector-icons/Ionicons";
 import { File } from "expo-file-system";
@@ -60,7 +70,8 @@ export default function Home() {
   const now = useClock();
   const [showDone, setShowDone] = useState(false);
   const [drawerOpen, setDrawerOpen] = useState(false);
-  const [expandedId, setExpandedId] = useState<string>();
+  const [actionTask, setActionTask] = useState<Task>();
+  const insets = useSafeAreaInsets();
   const tasks = data.tasks
     .filter((t) => !t.completion)
     .sort((a, b) => a.due - b.due);
@@ -150,42 +161,51 @@ export default function Home() {
       ],
     );
 
-  function taskActions(task: Task) {
+  /** `···`를 눌렀을 때 여는 메뉴. 카드 안에서 펼치면 탭바에 가리므로 시트로 띄운다. */
+  function actionRows(task: Task) {
     const expired = needsReassign(data, task, now);
     const away = isRunaway(data, task.character);
-    return (
-      <View style={styles.actions}>
-        <Label>{task.category} · {deadlineTime.format(task.due)} 마감</Label>
-        {(task.deferredUntil ?? 0) > now &&
-          <Label>딴짓 빌림 · {deadlineTime.format(task.deferredUntil!)}에 복귀</Label>}
-        {expired && <Label>{characterInfo(data, task.character).name} 사용 권한이 끝났어요.</Label>}
-        <View style={row}>
-          {expired
-            ? <Button secondary title="담당 변경" onPress={() => router.push("/assign/" + task.id)} />
-            : away
-              ? <Button secondary title="복귀 미션" onPress={() => router.push({
-                pathname: "/mission/[characterId]", params: { characterId: task.character },
-              })} />
-              : <Button secondary title="지금 채찍질" onPress={() => router.push("/call/" + task.id)} />}
-          <Button secondary title="집중 타이머" onPress={() => router.push("/focus/" + task.id)} />
-          <Button secondary title="완료 인증" onPress={() => router.push("/proof/" + task.id)} />
-          <Button secondary title="변명 변기통" onPress={() => router.push({
-            pathname: "/excuse/[taskId]", params: { taskId: task.id },
-          })} />
-          {canBorrow(data, task, now).ok && <Button secondary title="15분만 딴짓 빌리기" onPress={() => router.push({
-            pathname: "/loan/[taskId]", params: { taskId: task.id },
-          })} />}
-          <Button secondary title="할 일 수정" onPress={() => router.push({
-            pathname: "/tasks/new", params: { taskId: task.id },
-          })} />
-          <Button secondary title="이 할 일 지우기" onPress={() => drop(task)} />
-        </View>
-      </View>
+    const go = (open: () => void) => () => {
+      setActionTask(undefined);
+      open();
+    };
+    const rows: {
+      icon: keyof typeof Ionicons.glyphMap;
+      label: string;
+      onPress: () => void;
+      danger?: boolean;
+    }[] = [];
+    if (expired)
+      rows.push({ icon: "person-outline", label: "담당 변경", onPress: go(() => router.push("/assign/" + task.id)) });
+    else if (away)
+      rows.push({ icon: "home-outline", label: "복귀 미션", onPress: go(() => router.push({
+        pathname: "/mission/[characterId]", params: { characterId: task.character },
+      })) });
+    else rows.push({ icon: "call-outline", label: "지금 채찍질", onPress: go(() => router.push("/call/" + task.id)) });
+    rows.push(
+      { icon: "timer-outline", label: "집중 타이머", onPress: go(() => router.push("/focus/" + task.id)) },
+      { icon: "checkmark-circle-outline", label: "완료 인증", onPress: go(() => router.push("/proof/" + task.id)) },
+      { icon: "thumbs-down-outline", label: "변명 변기통", onPress: go(() => router.push({
+        pathname: "/excuse/[taskId]", params: { taskId: task.id },
+      })) },
     );
+    if (canBorrow(data, task, now).ok)
+      rows.push({ icon: "hourglass-outline", label: "15분만 딴짓 빌리기", onPress: go(() => router.push({
+        pathname: "/loan/[taskId]", params: { taskId: task.id },
+      })) });
+    rows.push(
+      { icon: "create-outline", label: "할 일 수정", onPress: go(() => router.push({
+        pathname: "/tasks/new", params: { taskId: task.id },
+      })) },
+      { icon: "trash-outline", label: "이 할 일 지우기", danger: true, onPress: go(() => drop(task)) },
+    );
+    return rows;
   }
 
   const updates = missing.length + runaways.length + (loan && loanTask ? 1 : 0);
+  const sheetRows = actionTask ? actionRows(actionTask) : [];
   return (
+    <>
     <Page contentContainerStyle={styles.page}>
       <View style={styles.header}>
         <View style={styles.wordmark}>
@@ -216,8 +236,8 @@ export default function Home() {
                 </Text>
               </View>
               <Pressable accessibilityRole="button" accessibilityLabel={first.title + " 더보기"}
-                accessibilityState={{ expanded: expandedId === first.id }}
-                onPress={() => setExpandedId(expandedId === first.id ? undefined : first.id)}
+                accessibilityState={{ expanded: actionTask?.id === first.id }}
+                onPress={() => setActionTask(first)}
                 style={({ pressed }) => [styles.more, pressed && styles.pressed]}>
                 <Ionicons name="ellipsis-horizontal" size={22} color={colors.muted} />
               </Pressable>
@@ -233,7 +253,6 @@ export default function Home() {
               </Text>
             </View>
             <Button {...focusAction(first.id)} />
-            {expandedId === first.id && taskActions(first)}
           </View>
         ) : (
           <View style={styles.note}>
@@ -258,8 +277,8 @@ export default function Home() {
             {others.map(task => (
               <View key={task.id} style={styles.section}>
                 <Pressable accessibilityRole="button" accessibilityLabel={task.title + " 더보기"}
-                  accessibilityState={{ expanded: expandedId === task.id }}
-                  onPress={() => setExpandedId(expandedId === task.id ? undefined : task.id)}
+                  accessibilityState={{ expanded: actionTask?.id === task.id }}
+                  onPress={() => setActionTask(task)}
                   style={styles.taskRow}>
                   <View style={styles.taskLabel}>
                     <Text style={styles.drawerTitle}>{task.title}</Text>
@@ -267,7 +286,6 @@ export default function Home() {
                   </View>
                   <Ionicons name="ellipsis-horizontal" size={21} color={colors.muted} />
                 </Pressable>
-                {expandedId === task.id && taskActions(task)}
               </View>
             ))}
             {missing.map(state => (
@@ -320,6 +338,51 @@ export default function Home() {
         </Pressable>}
       </View>
     </Page>
+    <Modal
+      visible={actionTask !== undefined}
+      transparent
+      animationType="slide"
+      statusBarTranslucent
+      onRequestClose={() => setActionTask(undefined)}
+    >
+      <View style={styles.sheetWrap}>
+        <Pressable accessibilityRole="button" accessibilityLabel="닫기"
+          style={styles.backdrop} onPress={() => setActionTask(undefined)} />
+        {actionTask && (
+          <View style={[styles.sheet, { paddingBottom: 12 + insets.bottom }]}>
+            <View style={styles.sheetGrip} />
+            <View style={styles.sheetHead}>
+              <Text style={styles.sheetTitle} numberOfLines={2}>{actionTask.title}</Text>
+              <Text style={styles.sheetMeta}>
+                {actionTask.category} · {deadlineTime.format(actionTask.due)} 마감
+              </Text>
+              {characterInfo(data, actionTask.character).name}
+              {needsReassign(data, actionTask, now)
+                ? " · 사용 권한이 끝났어요"
+                : (actionTask.deferredUntil ?? 0) > now
+                  ? ` · ${deadlineTime.format(actionTask.deferredUntil!)}에 복귀`
+                  : " · 담당"}
+            </View>
+            <ScrollView style={styles.sheetList} showsVerticalScrollIndicator={false}>
+              {sheetRows.map((item, index) => (
+                <Pressable key={item.label} accessibilityRole="button" accessibilityLabel={item.label}
+                  onPress={item.onPress}
+                  style={({ pressed }) => [styles.sheetRow, index > 0 && styles.sheetDivider, pressed && styles.pressed]}>
+                  <Ionicons name={item.icon} size={20} color={item.danger ? colors.danger : colors.accentInk} />
+                  <Text style={[styles.sheetRowText, item.danger && { color: colors.danger }]}>{item.label}</Text>
+                </Pressable>
+              ))}
+            </ScrollView>
+            <Pressable accessibilityRole="button" accessibilityLabel="메뉴 닫기"
+              onPress={() => setActionTask(undefined)}
+              style={({ pressed }) => [styles.sheetClose, pressed && styles.pressed]}>
+              <Text style={styles.sheetCloseText}>닫기</Text>
+            </Pressable>
+          </View>
+        )}
+      </View>
+    </Modal>
+    </>
   );
 }
 
@@ -360,4 +423,20 @@ const styles = StyleSheet.create({
   add: { width: 48, height: 48, borderRadius: 24, backgroundColor: colors.primaryTint,
     borderWidth: 1, borderColor: colors.border, alignItems: "center", justifyContent: "center" },
   pressed: { opacity: 0.7 },
+  sheetWrap: { flex: 1, justifyContent: "flex-end" },
+  backdrop: { ...StyleSheet.absoluteFillObject, backgroundColor: "rgba(30,22,17,0.38)" },
+  sheet: {
+    backgroundColor: colors.surface, borderTopLeftRadius: 24, borderTopRightRadius: 24,
+    paddingTop: 8, paddingHorizontal: 18, maxHeight: "82%",
+  },
+  sheetGrip: { alignSelf: "center", width: 40, height: 4, borderRadius: 2, backgroundColor: colors.border, marginBottom: 10 },
+  sheetHead: { gap: 3, paddingBottom: 12 },
+  sheetTitle: { color: colors.text, fontSize: 20, fontWeight: "800", letterSpacing: -0.5 },
+  sheetMeta: { color: colors.muted, fontSize: 13 },
+  sheetList: { flexGrow: 0 },
+  sheetRow: { minHeight: 52, flexDirection: "row", alignItems: "center", gap: 12, paddingVertical: 12 },
+  sheetDivider: { borderTopWidth: 1, borderColor: colors.border },
+  sheetRowText: { flex: 1, color: colors.text, fontSize: 16, fontWeight: "700" },
+  sheetClose: { minHeight: 48, alignItems: "center", justifyContent: "center", marginTop: 4 },
+  sheetCloseText: { color: colors.muted, fontSize: 15, fontWeight: "700" },
 });

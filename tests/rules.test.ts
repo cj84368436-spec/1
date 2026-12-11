@@ -8,6 +8,7 @@ import {
   weekReport,
 } from "../src/domain/rules";
 import { Data, empty, Task } from "../src/domain/types";
+import { settleDeadlines } from "../src/domain/deadlines";
 const now = +new Date(2026, 11, 2, 13);
 const task: Task = {
   repeat: "none",
@@ -142,4 +143,33 @@ test("지각 완료는 실패에 포함하되 지각으로 따로 표시한다",
     late: 1,
     pending: 0,
   });
+});
+
+test("기한 안에 완료해 잠적을 풀어 준 캐릭터는 완료를 취소하면 원래대로 돌아온다", () => {
+  const missing = {
+    ...data,
+    tasks: [{ ...task, due: now + 3600000 }],
+    characterStates: [
+      { characterId: "professor" as const, failures: 2, missingSince: now - 1000 },
+    ],
+  };
+  const done = complete(missing, "a", { kind: "hold" }, now);
+  expect(done.characterStates[0]).toMatchObject({ failures: 0, missingSince: undefined });
+  expect(done.tasks[0].completion?.restored).toEqual({ failures: 2, missingSince: now - 1000 });
+  const back = uncomplete(done, "a", now + 1000);
+  expect(back.characterStates[0]).toMatchObject({ failures: 2, missingSince: now - 1000 });
+});
+
+test("완료를 취소하면 이미 확정된 '달성' 판정도 실패로 바뀐다", () => {
+  const ahead = {
+    ...data,
+    tasks: [{ ...task, due: now + 60000 }],
+    judgedFrom: now - 86400000,
+  };
+  const done = complete(ahead, "a", { kind: "hold" }, now);
+  const settled = settleDeadlines(done, now + 120000);
+  expect(settled.outcomes[0]).toMatchObject({ result: "achieved" });
+  const back = uncomplete(settled, "a", now + 180000);
+  expect(back.outcomes[0]).toMatchObject({ result: "missed" });
+  expect(back.tasks[0].completion).toBeUndefined();
 });

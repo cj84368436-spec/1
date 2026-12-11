@@ -60,7 +60,12 @@ export interface Task {
   due: number;
   called?: boolean;
   notification?: string;
-  completion?: { at: number; proof: Proof };
+  completion?: {
+    at: number;
+    proof: Proof;
+    /** 완료가 지워 주던 캐릭터 상태. 완료를 취소하면 이 값으로 되돌린다. */
+    restored?: { failures: number; missingSince?: number };
+  };
   /** 도파민 사채 유예가 끝나는 시각. 이 시각 전에는 자동 전화·마감 알림을 띄우지 않는다. */
   deferredUntil?: number;
 }
@@ -208,12 +213,15 @@ export interface WidgetSnapshot {
   generatedAt: number;
   /** 오늘 마감인 미완료 할 일 수. */
   dueToday: number;
-  /** 이번 주에 빌린 딴짓 시간 합(분). */
+  /** 아직 갚지 않은 딴짓 빚(분). */
   debtMinutes: number;
   nearest?: {
     taskId: string;
     title: string;
+    /** 스냅샷을 만든 시각 기준 남은 시간. 위젯이 오래 떠 있으면 `due`로 다시 계산한다. */
     minutesLeft: number;
+    /** 마감 시각. 네이티브 위젯이 지금 시각으로 남은 시간을 다시 센다(이전 스냅샷에는 없다). */
+    due?: number;
     characterId: CharacterId;
   };
   runaway?: { characterId: CharacterId; name: string; mission: string };

@@ -40,13 +40,14 @@ export const stageMotion = {
 /** 할 일이 없을 때는 calm보다 더 느릿하게 산책한다(등록할 거리를 기다리는 속도). */
 const idleMotion = { stride: 12000, hop: 900, hopHeight: 3, lean: 2, pause: 900 };
 
-export const walkingStageHeight = 272;
-const figureWidth = 228;
-const figureHeight = 228;
+export const walkingStageHeight = 328;
+const figureWidth = 216;
+const figureHeight = 216;
 const edge = 8;
-const groundLine = 13;
-// 기본 전신 PNG에는 발끝 아래 투명 여백이 있다.
-const assetFootInset = 24;
+// 무대 위에서 발끝이 닿는 선(무대 아래에서 잰 값). 바닥 띠의 윗변과 같은 높이다.
+const groundLine = 24;
+// 캐릭터 PNG는 투명 여백을 잘라 발끝이 이미지 아래 끝에 맞닿아 있다.
+const assetFootInset = 0;
 
 export interface WalkingCharacterStageProps {
   info: CharacterInfo;
@@ -303,12 +304,13 @@ export function WalkingCharacterStage({
 const styles = StyleSheet.create({
   stage: {
     minHeight: walkingStageHeight, alignItems: "center", paddingTop: 12,
-    paddingBottom: figureHeight - assetFootInset - 8, overflow: "hidden",
+    // 말풍선이 길어져도 캐릭터 머리와 겹치지 않게, 그림 높이만큼 아래를 비워 둔다.
+    paddingBottom: figureHeight + groundLine + 8, overflow: "hidden",
     backgroundColor: colors.primaryTint,
   },
   photoStage: { paddingBottom: figureHeight + groundLine + 12 },
   spotlight: {
-    position: "absolute", bottom: -96, width: 288, height: 288, borderRadius: 144,
+    position: "absolute", bottom: -30, width: 300, height: 300, borderRadius: 150,
     backgroundColor: colors.background, opacity: 0.78,
   },
   floor: {
@@ -327,7 +329,7 @@ const styles = StyleSheet.create({
   shadowTrack: {
     position: "absolute", left: edge, bottom: groundLine - 3, width: figureWidth, alignItems: "center",
   },
-  shadow: { width: 76, height: 7, borderRadius: "50%", backgroundColor: colors.muted, opacity: 0.2 },
+  shadow: { width: 92, height: 8, borderRadius: "50%", backgroundColor: colors.muted, opacity: 0.2 },
   figure: { position: "absolute", left: edge, width: figureWidth, height: figureHeight },
   emptyStage: { padding: 16, paddingBottom: 16, justifyContent: "center", backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.border },
   empty: { alignItems: "center", gap: 8 },

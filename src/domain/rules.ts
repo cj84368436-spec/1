@@ -38,8 +38,20 @@ export function complete(
     )
   )
     return data;
+  // 기한 안에 완료해 잠적을 풀어 준 캐릭터는, 완료를 취소하면 되돌릴 수 있게 원래 상태를 남긴다.
+  const forgiven = data.characterStates.find(s =>
+    s.characterId === task.character && s.missingSince !== undefined &&
+    now < s.missingSince + gracePeriod && now <= task.due);
   const tasks = data.tasks.map(t => t.id === id
-    ? { ...t, deferredUntil: undefined, snooze: undefined, completion: { at: now, proof } }
+    ? {
+        ...t, deferredUntil: undefined, snooze: undefined,
+        completion: {
+          at: now, proof,
+          ...(forgiven
+            ? { restored: { failures: forgiven.failures, missingSince: forgiven.missingSince } }
+            : {}),
+        },
+      }
     : t);
   if (!tasks.some(t => t.previousOccurrenceId === id)) {
     const next = nextOccurrence(task, now);
@@ -48,10 +60,7 @@ export function complete(
   return {
     ...data, tasks,
     characterStates: data.characterStates.map(s =>
-      s.characterId === task.character && s.missingSince !== undefined &&
-      now < s.missingSince + gracePeriod && now <= task.due
-        ? { ...s, missingSince: undefined, failures: 0 }
-        : s),
+      s === forgiven ? { ...s, missingSince: undefined, failures: 0 } : s),
     sessions: data.sessions.map((s) =>
       s.taskId === id && s.status === "running"
         ? { ...s, status: s.end <= now ? "finished" : "cancelled" }
@@ -81,9 +90,20 @@ export function uncomplete(data: Data, id: string, now = Date.now()): Data {
     const { closedAt, closedReason, ...reopened } = loan;
     return { ...reopened, ticks: loan.ticks.map(({ notification, ...tick }) => tick) };
   });
+  const restored = task.completion.restored;
   return {
     ...data,
     loans,
+    // 완료가 미뤄 두었던 마감 판정·캐릭터 상태를 함께 되돌린다(성적표와 가출 판정이 어긋나지 않게).
+    outcomes: data.outcomes.map(o =>
+      o.taskId === id && o.result === "achieved"
+        ? { ...o, result: "missed" as const, at: now, completedAt: undefined }
+        : o),
+    characterStates: restored
+      ? data.characterStates.map(s => s.characterId === task.character
+        ? { ...s, failures: restored.failures, missingSince: restored.missingSince }
+        : s)
+      : data.characterStates,
     tasks: data.tasks.map(t => {
       if (t.id !== id) return t;
       const { completion, ...rest } = t;

@@ -10,6 +10,7 @@ import android.content.Intent
 import android.net.Uri
 import android.widget.RemoteViews
 import org.json.JSONObject
+import kotlin.math.ceil
 
 /**
  * 위젯 스냅샷은 WidgetBridgeModule이 SharedPreferences(`jebal_widget`)에 쓴 JSON을 그대로 읽는다.
@@ -41,7 +42,10 @@ class JebalWidgetProvider : AppWidgetProvider() {
         )
         val nearest = snap?.optJSONObject("nearest")
         val body = if (nearest != null) {
-          val minutes = nearest.optLong("minutesLeft", 0)
+          // 위젯은 앱이 꺼져 있어도 떠 있으므로, 남은 시간은 저장된 마감 시각으로 지금 다시 센다.
+          val minutes = if (nearest.has("due"))
+            ceil((nearest.optLong("due", 0) - System.currentTimeMillis()) / 60000.0).toLong()
+          else nearest.optLong("minutesLeft", 0)
           val remaining = if (minutes < 0) "${-minutes}분 초과" else "${minutes}분 남음"
           "${nearest.optString("title")} · $remaining"
         } else {

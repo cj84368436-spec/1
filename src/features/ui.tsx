@@ -107,7 +107,7 @@ export function Button({
       ]}
     >
       <Text style={[styles.buttonLabel, variant === "primary" && styles.primaryLabel,
-        variant === "ghost" && styles.ghostLabel]}>{title}</Text>
+        variant === "ghost" && styles.ghostLabel, disabled && styles.disabledLabel]}>{title}</Text>
     </Pressable>
   );
 }
@@ -138,7 +138,9 @@ const styles = StyleSheet.create({
   primaryLabel: { color: colors.onPrimary, fontWeight: "800" },
   ghostLabel: { color: colors.accentInk },
   pressed: { opacity: 0.78 },
-  disabled: { opacity: 0.45 },
+  // 꺼진 버튼도 글자가 읽히도록 흐리게 덮지 않고, 배경과 글자색만 낮춘다.
+  disabled: { opacity: 1, backgroundColor: colors.primaryTint, borderColor: colors.border },
+  disabledLabel: { color: colors.muted },
 });
 export const row = StyleSheet.create({
   wrap: { flexDirection: "row", flexWrap: "wrap", gap: 8 },

@@ -36,6 +36,8 @@ export const key = "jebal:v2";
 const backupKey = "jebal:v2:corrupt";
 /** Phase 1 저장소 — 이관 원본으로만 읽고 지우지 않는다. */
 export const legacyKey = "jebal:v1";
+/** 더 이전 빌드(앱 이름이 '마감지도'였을 때)가 쓰던 키. 순서대로 찾는다. */
+export const legacyKeys = [legacyKey, "deadline-guide:v1"] as const;
 
 let current: AppDataV2 = emptyData();
 let queue = Promise.resolve();
@@ -122,6 +124,12 @@ function sanitizeTask(value: unknown): Task | undefined {
     const proof = sanitizeProof(value.completion.proof);
     if (!proof) return undefined;
     task.completion = { at: value.completion.at, proof };
+    const restored = value.completion.restored;
+    if (isObject(restored) && isNumber(restored.failures)) {
+      task.completion.restored = { failures: restored.failures };
+      if (isNumber(restored.missingSince))
+        task.completion.restored.missingSince = restored.missingSince;
+    }
   }
   return task;
 }
@@ -324,12 +332,15 @@ function sanitizeWidget(value: unknown): WidgetSnapshot | undefined {
       isNumber(n.minutesLeft) &&
       isCharacterId(n.characterId)
     )
-      widget.nearest = {
-        taskId: n.taskId,
-        title: n.title,
-        minutesLeft: n.minutesLeft,
-        characterId: n.characterId,
-      };
+      {
+        widget.nearest = {
+          taskId: n.taskId,
+          title: n.title,
+          minutesLeft: n.minutesLeft,
+          characterId: n.characterId,
+        };
+        if (isNumber(n.due)) widget.nearest.due = n.due;
+      }
   }
   if (isObject(value.runaway)) {
     const r = value.runaway;
@@ -565,7 +576,11 @@ export async function hydrate(): Promise<Recovery> {
     return "ok";
   }
 
-  const legacy = await AsyncStorage.getItem(legacyKey);
+  let legacy: string | null = null;
+  for (const candidate of legacyKeys) {
+    legacy = await AsyncStorage.getItem(candidate);
+    if (legacy) break;
+  }
   if (!legacy) return "ok";
   const v1 = parseV1(legacy);
   if (!v1) {
