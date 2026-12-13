@@ -116,6 +116,16 @@ test("스토어는 키가 없어도 상품 구조와 약관 링크를 보여 주
   expect(screen.getByRole("button", { name: /월간/ })).toBeDisabled();
 });
 
+test("스토어가 연결되지 않아도 월간·연간·캐릭터 팩 가격을 숨기지 않는다", async () => {
+  jest.mocked(loadCatalog).mockResolvedValue({ mode: "unavailable", products: [] });
+  render(<Store />);
+  await screen.findByText(/지금은 스토어에 연결할 수 없어요/);
+  expect(screen.getByText(/월간 Pro · ₩[\d,]+\/월/)).toBeTruthy();
+  expect(screen.getByText(/연간 Pro · ₩[\d,]+\/년/)).toBeTruthy();
+  expect(screen.getAllByText(/₩[\d,]+ · 영구 소장/)).toHaveLength(4);
+  expect(screen.getByText(/표시한 금액은 앱에 안내된 기준 가격/)).toBeTruthy();
+});
+
 test("잠금 캐릭터 선택은 한국어 샘플을 재생하며 직접 팩을 열어야 구매할 수 있다", async () => {
   mockParams = { character: "coach" };
   const sample = render(<CharacterSample />);

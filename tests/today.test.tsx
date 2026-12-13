@@ -53,6 +53,15 @@ test("오늘 해낸 일은 첫 체험 도장과 오늘 완료한 실제 일만 �
   expect(screen.getByText("첫 체험 · 2분 완료 도장")).toBeTruthy();
   expect(screen.getByText("오타 난 일")).toBeTruthy();
   expect(screen.queryByText("어제 한 일")).toBeNull();
+  // 카드만 나열하지 않고 오늘 몇 개를 해냈는지 결산해 준다.
+  expect(screen.getByText("1개 해냈어요")).toBeTruthy();
+  expect(screen.getByText(/지각 완료/)).toBeTruthy();
+});
+
+test("오늘 해낸 일에서 주간 성적표로 이어진다", () => {
+  render(<Today />);
+  fireEvent.press(screen.getByText("주간 성적표 보기"));
+  expect(router.push).toHaveBeenCalledWith("/report");
 });
 
 test("홈으로는 웹에서도 반응하도록 홈 경로로 replace한다", () => {

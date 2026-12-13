@@ -1,6 +1,6 @@
 import type { PresetCharacter } from "../domain/types";
 
-export type WeekBand = "great" | "okay" | "bad";
+export type WeekBand = "great" | "okay" | "bad" | "none";
 
 /**
  * 주간 성적표의 캐릭터 한줄평. 할 일 제목·변명 원문 없이 숫자만 보고 고른다.
@@ -22,6 +22,10 @@ export const weeklyComments: Record<
       "이번 주 성적표를 냉장고에 붙여 둘까? 부끄러우라고.",
       "안 한 게 아니라 안 한 거지. 엄마는 안다.",
     ],
+    none: [
+      "아직 채점할 게 없네. 이번 주에 마감 하나만 잡아 봐.",
+      "기록이 비었어. 엄마가 뭐라고 해야 할지도 모르겠다.",
+    ],
   },
   professor: {
     great: [
@@ -35,6 +39,10 @@ export const weeklyComments: Record<
     bad: [
       "이번 주 성적표는 부록으로 붙이겠습니다. 반성문 형식으로.",
       "진도가 아니라 변명이 쌓였군요. 다음 주는 인용하지 않겠습니다.",
+    ],
+    none: [
+      "아직 제출된 게 없습니다. 다음 주에는 채점할 거리를 주세요.",
+      "성적표가 백지입니다. 백지도 성적입니다.",
     ],
   },
   boss: {
@@ -50,6 +58,10 @@ export const weeklyComments: Record<
       "이번 주는 제가 보고를 받는 입장이네요. 참신합니다.",
       "성적표가 회의 자료보다 두껍습니다.",
     ],
+    none: [
+      "이번 주 보고가 없네요. 다음 주에는 확인할 결과를 하나 만들어 오세요.",
+      "업무가 없는 건지, 안 적은 건지부터 정리해 오시죠.",
+    ],
   },
   coach: {
     great: [
@@ -63,6 +75,10 @@ export const weeklyComments: Record<
     bad: [
       "이번 주는 근손실보다 의지손실이 크다. 다음 주에 봐.",
       "숨은 쉬었나 보네. 몸은 안 움직였고.",
+    ],
+    none: [
+      "아직 볼 게 없다. 다음 주에 몸 좀 써 보고 오자.",
+      "기록 없는 주는 근성장도 없다. 다음 주에 봐.",
     ],
   },
   roommate: {
@@ -78,6 +94,10 @@ export const weeklyComments: Record<
       "이번 주 집 상태를 사진으로 남겨 뒀어. 필요하면 보여 줄게.",
       "성적표보다 네 방이 더 문제다. 둘 다 다음 주에.",
     ],
+    none: [
+      "이번 주는 아무것도 안 했네. 다음 주엔 치울 게 생기겠지.",
+      "빈 성적표도 깨끗하긴 하다. 다음 주에 봐.",
+    ],
   },
   ex: {
     great: [
@@ -92,6 +112,10 @@ export const weeklyComments: Record<
       "이번 주 성적표, 나랑 있을 때랑 똑같네.",
       "역시 사람은 안 변해. 다음 주엔 바뀌길.",
     ],
+    none: [
+      "이번 주는 채점할 게 없네. 다음 주는 좀 보여 줘.",
+      "빈 성적표. 안 한 건지 안 적은 건지, 그게 늘 문제야.",
+    ],
   },
 };
 
@@ -100,7 +124,8 @@ export const weekBand = (
   missed: number,
   postponed: number,
 ): WeekBand => {
-  if (rate === null) return missed + postponed === 0 ? "okay" : "bad";
+  // 마감이 있는데 하나도 정산되지 않은 주는 "반은 했다"고 말하면 거짓말이 된다.
+  if (rate === null) return missed + postponed === 0 ? "none" : "bad";
   if (rate >= 0.7 && missed <= 1) return "great";
   if (rate >= 0.4) return "okay";
   return "bad";

@@ -1,4 +1,5 @@
 import { lines } from "./lines";
+import { fitsTimeOfDay } from "./lines";
 import type { CharacterId, PresetCharacter } from "../domain/types";
 import { isPresetCharacter } from "../domain/types";
 import type { LineKind } from "./types";
@@ -16,8 +17,13 @@ export function linesFor(
   character: CharacterId,
   kind: LineKind,
   tone?: PresetCharacter,
+  now?: number,
 ): readonly string[] {
-  return lines[voiceOf(character, tone)][kind];
+  const pool = lines[voiceOf(character, tone)][kind];
+  // 시간을 넘기면 새벽의 "야! 당장 일어나!"처럼 상황과 안 맞는 대사를 걸러 낸다.
+  if (now === undefined) return pool;
+  const fitting = pool.filter((text) => fitsTimeOfDay(text, now));
+  return fitting.length ? fitting : pool;
 }
 
 /**
@@ -29,7 +35,8 @@ export function line(
   kind: LineKind,
   seed = Math.floor(Math.random() * 100000),
   tone?: PresetCharacter,
+  now?: number,
 ) {
-  const options = linesFor(character, kind, tone);
-  return options[seed % options.length];
+  const options = linesFor(character, kind, tone, now);
+  return options[Math.abs(seed) % options.length];
 }

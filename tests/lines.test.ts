@@ -1,5 +1,5 @@
 import { ROASTS, ROAST_COUNT } from "../src/content/roasts";
-import { lines } from "../src/content/lines";
+import { lines, idleLines, idleLinesFor, fitsTimeOfDay } from "../src/content/lines";
 import { line } from "../src/content/select";
 import { characterIds } from "../src/domain/types";
 import type { LineKind } from "../src/content/types";
@@ -65,4 +65,15 @@ test("이탈·거절·칭찬 대사도 캐릭터별로 3개씩 서로 다른 말
   for (const character of characterIds)
     for (const kind of ["exit", "decline", "praise"] as const)
       expect(new Set(lines[character][kind]).size).toBe(3);
+});
+
+test("새벽에는 '야! 당장 일어나!' 같은 아침 대사를 골라 주지 않는다", () => {
+  const night = +new Date(2026, 11, 13, 2, 20);
+  const day = +new Date(2026, 11, 13, 14, 0);
+  expect(fitsTimeOfDay("야! 당장 일어나! 엄마 셋 센다!", night)).toBe(false);
+  expect(fitsTimeOfDay("야! 당장 일어나! 엄마 셋 센다!", day)).toBe(true);
+  for (let seed = 0; seed < 40; seed++)
+    expect(line("mom", "frenzy", seed, undefined, night)).not.toMatch(/일어나|출근/);
+  expect(idleLinesFor(night)).not.toEqual(idleLines);
+  expect(idleLinesFor(night).join(" ")).toMatch(/밤|자|아침/);
 });

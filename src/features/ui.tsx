@@ -65,7 +65,7 @@ export function Page({
       <ScrollView
         keyboardShouldPersistTaps="handled"
         showsVerticalScrollIndicator={false}
-        contentContainerStyle={[styles.content, floating != null && styles.floatingClearance, contentContainerStyle]}
+        contentContainerStyle={[styles.content, tabPage && styles.tabContent, floating != null && styles.floatingClearance, contentContainerStyle]}
       >
         {children}
       </ScrollView>
@@ -119,6 +119,9 @@ const styles = StyleSheet.create({
     width: "100%", maxWidth: 640, alignSelf: "center", flexGrow: 1,
   },
   floatingClearance: { paddingBottom: 88 },
+  // 탭 화면은 하단 탭바 바로 위까지 내용이 붙어, 마지막 카드·버튼이 12px쯤 가린다.
+  // 탭바 높이에 얹히지 않도록 아래 여백을 넉넉히 둔다.
+  tabContent: { paddingBottom: 44 },
   floating: { position: "absolute", right: 20, bottom: 16 },
   heading: { color: colors.text, fontSize: 30, lineHeight: 39, fontWeight: "800", letterSpacing: -1 },
   label: { color: colors.muted, fontSize: 15, lineHeight: 22 },

@@ -47,6 +47,13 @@ test("집계할 마감이 없으면 달성률은 '집계 전'이다", () => {
   expect(rateLabel(m.achievementRate)).toBe("집계 전");
 });
 
+test("아직 채점할 게 없는데 '반은 했다'는 한줄평을 지어내지 않는다", () => {
+  const m = weeklyMetrics(data({ tasks: [pending] }), NOW);
+  expect(m.character?.band).toBe("none");
+  expect(m.character?.comment).not.toMatch(/반은|반반/);
+  expect(m.character?.comment).toMatch(/채점|비었|백지|기록|제출/);
+});
+
 test("미룬·거절·도망·딴짓 빚을 이번 주 것만 센다", () => {
   const m = weeklyMetrics(week(), NOW);
   expect(m.postponed).toBe(2); // postponed 1 + loan_taken 1

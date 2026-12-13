@@ -51,8 +51,18 @@ test("아무 권한도 없으면 빈 캐시가 된다", () => {
   expect(entitlementsFrom(null).pro).toBe(false);
 });
 
-test("상품 목록은 스토어 가격을 모를 때도 결제 전 구조를 보여 준다", () => {
-  expect(fallbackCatalog().every((p) => p.priceLabel === "스토어 가격")).toBe(true);
+test("상품 목록은 스토어 가격을 모를 때도 결제 전 구조와 기준 가격을 보여 준다", () => {
+  // 가격을 못 받아 화면에서 숫자를 숟기면 "가격 없는 페이월"이 되므로,
+  // 미연결·웹 환경에서는 콘솔 등록 기준 가격을 상품 목록에 담아 둔다.
+  expect(fallbackCatalog().map((p) => p.priceLabel)).toEqual([
+    "₩3,900/월",
+    "₩29,000/년",
+    "₩2,200",
+    "₩2,200",
+    "₩2,200",
+    "₩2,200",
+  ]);
+  expect(fallbackCatalog().every((p) => p.priceLabel.includes("₩"))).toBe(true);
 });
 
 test("앱 시작·복귀 조회와 리스너로 권한을 갱신하고 이전 응답과 구독 해제 뒤 이벤트를 무시한다", async () => {

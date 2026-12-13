@@ -13,6 +13,7 @@ import { cacheEntitlements, hasPro } from "../../src/domain/entitlements";
 import {
   characterPacks,
   legalLinks,
+  listPrice,
   proCopy,
   storeCopy,
 } from "../../src/content/store";
@@ -64,10 +65,14 @@ export default function Store() {
   }, [attempt]);
 
   const productOf = (id: string) => products.find((p) => p.id === id);
-  /** 스토어가 실제 가격을 못 준 상태(연결 실패·미등록)에서는 가짜 가격을 보여 주지 않는다. */
+  /**
+   * 스토어가 실제 가격을 주면 그것을, 못 주면(웹·미연결·미등록) 콘솔 기준 가격을 보여 준다.
+   * 예전에는 가격을 모르면 숫자를 숨겨 "가격 없는 페이월"이 됐다.
+   */
   const price = (id: string) => {
     const label = productOf(id)?.priceLabel?.trim();
-    return label && label !== "스토어 가격" ? label : undefined;
+    if (label && label !== "스토어 가격") return label;
+    return listPrice(id);
   };
   const planTitle = (name: string, id: string) => {
     const label = price(id);
@@ -192,6 +197,7 @@ export default function Store() {
             <Text style={styles.note}>
               {loading ? "가격 확인 중…" : storeCopy.unavailable}
             </Text>
+            {Platform.OS === "web" && <Text style={styles.note}>{storeCopy.webNote}</Text>}
             {!loading && <Button secondary title="다시 시도" onPress={() => setAttempt(n => n + 1)} />}
           </View>}
           <Text style={styles.note}>
@@ -212,6 +218,13 @@ export default function Store() {
                 <View style={styles.packCopy}>
                   <Text style={styles.packTitle}>{selectedPack ? status : `${pack.title} · ${status}`}</Text>
                   <Text style={styles.note}>{pack.tagline}</Text>
+                  <Text style={styles.price}>
+                    {permanent
+                      ? "영구 소장 중"
+                      : price(pack.productId)
+                        ? `${price(pack.productId)} · 영구 소장`
+                        : "가격 확인 중…"}
+                  </Text>
                 </View>
               </View>
               <Button
@@ -232,9 +245,11 @@ export default function Store() {
       {selectedPack && !storeReady && (
         <Card>
           <Label>{loading ? "가격 확인 중…" : storeCopy.unavailable}</Label>
+          {Platform.OS === "web" && <Label>{storeCopy.webNote}</Label>}
           {!loading && <Button secondary title="다시 시도" onPress={() => setAttempt(n => n + 1)} />}
         </Card>
       )}
+      {!selectedPack && <Text style={styles.note}>{storeCopy.priceNote}</Text>}
 
       <Text accessibilityRole="header" style={styles.sectionTitle}>내 캐릭터</Text>
       <Card>
@@ -274,6 +289,7 @@ const styles = StyleSheet.create({
   packCopy: { flex: 1, gap: 4 },
   packTitle: { color: colors.text, fontSize: 16, fontWeight: "700" },
   note: { color: colors.muted, fontSize: 14, lineHeight: 21 },
+  price: { color: colors.accentInk, fontSize: 15, fontWeight: "800" },
   divider: { borderTopWidth: StyleSheet.hairlineWidth, borderColor: colors.border, paddingTop: 16, marginTop: 4 },
   storeNotice: { gap: 8 },
 });

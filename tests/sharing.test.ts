@@ -52,11 +52,22 @@ test("카드 비율은 스토리 9:16, 피드 4:5 크기로 만든다", () => {
   expect(shareSizes.feed.width / shareSizes.feed.height).toBeCloseTo(4 / 5);
 });
 
-test.each<[number | null, string | null]>([
-  [1, "S"], [.95, "S"], [.949, "A"], [.85, "A"], [.75, "B"],
-  [.65, "C"], [.5, "D"], [.499, "F"], [0, "F"], [null, null],
-])("달성률 %s의 등급은 %s이다", (rate, grade) => {
-  expect(weeklyGrade(rate)).toBe(grade);
+test.each<[number | null, number, number, string | null]>([
+  // 달성률, 기한 내 완료 건수, 지각 건수 → 학점
+  [1, 1, 0, "B"], // 첫 1건 완료로 바로 S가 나오지 않는다
+  [1, 2, 0, "B"],
+  [1, 3, 0, "A"],
+  [1, 5, 0, "S"],
+  [1, 6, 1, "B"], // 지각이 있으면 건수가 많아도 S가 아니다
+  [.9, 4, 0, "A"],
+  [.8, 2, 1, "B"],
+  [.65, 3, 1, "C"],
+  [.5, 1, 1, "D"],
+  [.499, 0, 1, "F"],
+  [0, 0, 1, "F"],
+  [null, 0, 0, null],
+])("달성률 %s·완료 %s건·지각 %s건의 등급은 %s이다", (rate, achieved, late, grade) => {
+  expect(weeklyGrade(rate, { achieved, late })).toBe(grade);
 });
 
 test("월요일부터 일요일까지 마감별로 표시하고 같은 날의 완료·실패·예정을 함께 보존한다", () => {

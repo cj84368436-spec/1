@@ -57,6 +57,25 @@ export const characterPacks: PackCopy[] = [
   },
 ];
 
+/**
+ * 스토어 콘솔에 등록할 기준 가격(원). RevenueCat이 실제 가격을 주지 못하는
+ * 환경(웹 미리보기·상품 미등록·네트워크 실패)에서도 금액을 보여 주려고 둔다.
+ * 실제 결제 금액은 스토어가 정한 값이 먼저고, 이 값은 화면 표시용이다.
+ */
+export const listPrices: Record<string, string> = {
+  [productIds.proMonthly]: "₩3,900/월",
+  [productIds.proYearly]: "₩29,000/년",
+  [productIds.packBoss]: "₩2,200",
+  [productIds.packCoach]: "₩2,200",
+  [productIds.packRoommate]: "₩2,200",
+  [productIds.packEx]: "₩2,200",
+};
+
+/** 상품 가격을 못 받았을 때 화면에 쓰는 기준 가격. 모르는 상품이면 undefined. */
+export function listPrice(productId: string): string | undefined {
+  return listPrices[productId];
+}
+
 export const proCopy = {
   title: "제발좀해 Pro",
   monthlyProductId: productIds.proMonthly,
@@ -91,4 +110,8 @@ export const storeCopy = {
   manage: "구독 관리",
   unavailable:
     "지금은 스토어에 연결할 수 없어요. 잠시 후 다시 시도해 주세요.",
+  webNote:
+    "웹 미리보기에서는 결제할 수 없어요. 앱에서 같은 가격으로 살 수 있어요.",
+  priceNote:
+    "표시한 금액은 앱에 안내된 기준 가격이에요. 실제 결제 금액은 스토어에서 확인할 수 있어요.",
 };

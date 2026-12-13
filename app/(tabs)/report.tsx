@@ -74,7 +74,7 @@ export default function Report() {
         <Text style={{ fontSize: 13, lineHeight: 20, color: colors.muted }}>
           {card.grade === null
             ? "아직 집계할 마감이 없어요. 마감을 지킨 일과 지난 마감으로 달성률을 계산해요."
-            : `실패 ${metrics.failed}건에는 지각 완료 ${metrics.late}건이 포함돼요.`}
+            : `실패 ${metrics.failed}건에는 지각 완료 ${metrics.late}건이 포함돼요. 학점은 기한 내에 끝낸 건수도 봐서, 3건 이상을 지각 없이 끝내야 A, 5건 이상이어야 S예요.`}
         </Text>
       </Card>
       <Card>

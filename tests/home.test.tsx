@@ -217,6 +217,24 @@ test("다른 마감이 먼저여도 진행 중인 집중을 첫 카드에서 이
   expect(require("expo-router").router.push).toHaveBeenLastCalledWith("/focus/next");
 });
 
+test("완료 직후에도 홈은 오늘 해낸 일을 남겨 성취를 보여 준다", () => {
+  // 마지막 할 일을 마치면 예전에는 곧바로 "남은 할 일이 없어요" 빈 화면이 됐다.
+  mockData = { ...base(), tasks: [base().tasks[1]] };
+  render(<Home />);
+  expect(screen.getByText("오늘 할 일은 다 끝냈어요")).toBeTruthy();
+  expect(screen.getByLabelText("오늘 1개 완료")).toBeTruthy();
+  expect(screen.getByText("오타 난 일")).toBeTruthy();
+  expect(screen.getByText(/지각 완료 ·/)).toBeTruthy();
+  expect(screen.getByText("오늘 해낸 일 보기")).toBeTruthy();
+  fireEvent.press(screen.getByText("오늘 해낸 일 보기"));
+  expect(router.push).toHaveBeenLastCalledWith("/today");
+});
+
+test("남은 할 일이 있어도 오늘 완료한 건수를 홈에 보여 준다", () => {
+  render(<Home />);
+  expect(screen.getByLabelText("오늘 1개 완료")).toBeTruthy();
+});
+
 test.each(["finished", "running"] as const)(
   "종료 시각이 지난 %s 세션은 완주 인증 화면을 열고 미인증 상태를 유지한다",
   (status) => {

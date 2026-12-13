@@ -1,6 +1,6 @@
 import { AppState, Platform } from "react-native";
 import type { PresetCharacter } from "../domain/types";
-import { characterPacks, entitlementIds, proCopy } from "../content/store";
+import { characterPacks, entitlementIds, listPrice, proCopy } from "../content/store";
 
 /**
  * RevenueCat 연동. 키가 없거나 네이티브 모듈이 없는 환경(Expo Go·Jest·`expo export`)에서는
@@ -74,15 +74,15 @@ export function storeModeSync() {
   return mode;
 }
 
-/** 키가 없을 때도 화면에 상품 구조를 보여 주기 위한 표시용 목록. */
+/** 키가 없을 때도 화면에 상품 구조와 기준 가격을 보여 주기 위한 표시용 목록. */
 export function fallbackCatalog(): CatalogProduct[] {
   return [
-    { id: proCopy.monthlyProductId, title: "Pro 월간", priceLabel: "스토어 가격", kind: "subscription" },
-    { id: proCopy.yearlyProductId, title: "Pro 연간", priceLabel: "스토어 가격", kind: "subscription" },
+    { id: proCopy.monthlyProductId, title: "Pro 월간", priceLabel: listPrice(proCopy.monthlyProductId) ?? "스토어 가격", kind: "subscription" },
+    { id: proCopy.yearlyProductId, title: "Pro 연간", priceLabel: listPrice(proCopy.yearlyProductId) ?? "스토어 가격", kind: "subscription" },
     ...characterPacks.map((pack) => ({
       id: pack.productId,
       title: pack.title,
-      priceLabel: "스토어 가격",
+      priceLabel: listPrice(pack.productId) ?? "스토어 가격",
       kind: "pack" as const,
       character: pack.character,
     })),

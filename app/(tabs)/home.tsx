@@ -17,8 +17,8 @@ import { useData, update } from "../../src/services/store";
 import { remove, stage, uncomplete } from "../../src/domain/rules";
 import { characterInfo } from "../../src/content/characters";
 import { josa, withJosa } from "../../src/content/josa";
-import { linesFor } from "../../src/content/select";
-import { idleLines } from "../../src/content/lines";
+import { line, linesFor } from "../../src/content/select";
+import { idleLinesFor } from "../../src/content/lines";
 import { WalkingCharacterStage } from "../../src/features/WalkingCharacterStage";
 import { cancel } from "../../src/services/notifications";
 import { Task } from "../../src/domain/types";
@@ -78,6 +78,11 @@ export default function Home() {
   const done = data.tasks
     .filter((t) => t.completion)
     .sort((a, b) => b.completion!.at - a.completion!.at);
+  // 완료 직후 홈이 빈 화면으로 돌아가지 않도록, 오늘 해낸 일을 홈에 남겨 보여 준다.
+  const todayDone = done.filter(
+    (t) => new Date(t.completion!.at).toDateString() === new Date(now).toDateString(),
+  );
+  const latestDone = todayDone[0];
   const running = data.sessions.find(s => s.status === "running" && s.end > now);
   const first = tasks.find(t => t.id === running?.taskId) ?? tasks[0];
   const others = tasks.filter(t => t !== first);
@@ -94,7 +99,7 @@ export default function Home() {
   const roam = characterInfo(data, roamId);
   const roamRunaway = isRunaway(data, roamId);
   const roamStage = roamTask ? stage(roamTask.due, now) : "calm";
-  const roamRoasts = roamTask ? linesFor(roamId, roamStage, roam.tone) : idleLines;
+  const roamRoasts = roamTask ? linesFor(roamId, roamStage, roam.tone, now) : idleLinesFor(now);
   const loan = runningLoan(data, now);
   const loanTask = loan ? data.tasks.find((t) => t.id === loan.taskId) : undefined;
   const streak = deadlineStreak(data.tasks, now);
@@ -260,12 +265,44 @@ export default function Home() {
                 </Text>
               </View>
             )}
+            {todayDone.length > 0 && (
+              <View style={styles.todayChip} accessible accessibilityLabel={`오늘 ${todayDone.length}개 완료`}>
+                <Ionicons name="checkmark-circle" size={15} color={colors.success} />
+                <Text style={styles.todayChipText}>오늘 {todayDone.length}개 완료</Text>
+              </View>
+            )}
             <Button {...focusAction(first.id)} />
           </View>
         ) : (
           <View style={styles.note}>
-            <Text accessibilityRole="header" style={styles.title}>남은 할 일이 없어요</Text>
-            <Label>아래 +를 눌러 새 할 일을 등록해 보세요.</Label>
+            <Text accessibilityRole="header" style={styles.title}>
+              {todayDone.length > 0 ? "오늘 할 일은 다 끝냈어요" : "남은 할 일이 없어요"}
+            </Text>
+            {latestDone ? (
+              <>
+                <View style={styles.doneBadge} accessible accessibilityLabel={`오늘 ${todayDone.length}개 완료`}>
+                  <Ionicons name="checkmark-circle" size={17} color={colors.success} />
+                  <Text style={styles.doneBadgeText}>오늘 {todayDone.length}개 완료</Text>
+                </View>
+                <View style={styles.doneSummary}>
+                  <Text style={styles.doneTitle}>{latestDone.title}</Text>
+                  <Text style={styles.secondary}>
+                    {latestDone.completion!.at > latestDone.due ? "지각 완료" : "완료"} · {" "}
+                    {deadlineTime.format(latestDone.completion!.at)}
+                  </Text>
+                </View>
+                <Label>
+                  {characterInfo(data, latestDone.character).name} · {line(
+                    latestDone.character, "praise", latestDone.completion!.at,
+                    characterInfo(data, latestDone.character).tone, now,
+                  )}
+                </Label>
+                <Button secondary title="오늘 해낸 일 보기" onPress={() => router.push("/today")} />
+                <Button secondary title="하나 더 등록" onPress={() => router.push("/tasks/new")} />
+              </>
+            ) : (
+              <Label>오른쪽 +를 눌러 새 할 일을 등록해 보세요.</Label>
+            )}
           </View>
         )}
       </View>
@@ -395,7 +432,7 @@ export default function Home() {
 }
 
 const styles = StyleSheet.create({
-  page: { paddingTop: 12, paddingBottom: 12, gap: 12 },
+  page: { paddingTop: 12, paddingBottom: 44, gap: 12 },
   header: { flexDirection: "row", alignItems: "center", gap: 8 },
   wordmark: { flex: 1, flexDirection: "row", gap: 7, alignItems: "center" },
   logo: { width: 36, height: 36, borderRadius: 10 },
@@ -434,6 +471,14 @@ const styles = StyleSheet.create({
   deferred: { alignSelf: "flex-start", flexDirection: "row", alignItems: "center", gap: 6,
     backgroundColor: colors.primaryTint, borderRadius: 10, paddingHorizontal: 10, paddingVertical: 6 },
   deferredText: { color: colors.accentInk, fontSize: 13, fontWeight: "700" },
+  todayChip: { alignSelf: "flex-start", flexDirection: "row", alignItems: "center", gap: 5,
+    backgroundColor: colors.successTint, borderRadius: 10, paddingHorizontal: 10, paddingVertical: 5 },
+  todayChipText: { color: colors.success, fontSize: 13, fontWeight: "800" },
+  doneBadge: { alignSelf: "flex-start", flexDirection: "row", alignItems: "center", gap: 6,
+    backgroundColor: colors.successTint, borderRadius: 12, paddingHorizontal: 12, paddingVertical: 7 },
+  doneBadgeText: { color: colors.success, fontSize: 15, fontWeight: "800" },
+  doneSummary: { gap: 2 },
+  doneTitle: { color: colors.text, fontSize: 18, fontWeight: "700" },
   sheetWrap: { flex: 1, justifyContent: "flex-end" },
   backdrop: { ...StyleSheet.absoluteFillObject, backgroundColor: "rgba(30,22,17,0.38)" },
   sheet: {
