@@ -99,7 +99,12 @@ export default function Home() {
   const roam = characterInfo(data, roamId);
   const roamRunaway = isRunaway(data, roamId);
   const roamStage = roamTask ? stage(roamTask.due, now) : "calm";
-  const roamRoasts = roamTask ? linesFor(roamId, roamStage, roam.tone, now) : idleLinesFor(now);
+  // 할 일이 없을 때: 오늘 끝낸 게 있으면 칭찬을, 아무것도 없으면 등록을 권한다.
+  const roamRoasts = roamTask
+    ? linesFor(roamId, roamStage, roam.tone, now)
+    : latestDone
+      ? linesFor(latestDone.character, "praise", characterInfo(data, latestDone.character).tone, now)
+      : idleLinesFor(now);
   const loan = runningLoan(data, now);
   const loanTask = loan ? data.tasks.find((t) => t.id === loan.taskId) : undefined;
   const streak = deadlineStreak(data.tasks, now);

@@ -226,6 +226,8 @@ test("완료 직후에도 홈은 오늘 해낸 일을 남겨 성취를 보여 �
   expect(screen.getByText("오타 난 일")).toBeTruthy();
   expect(screen.getByText(/지각 완료 ·/)).toBeTruthy();
   expect(screen.getByText("오늘 해낸 일 보기")).toBeTruthy();
+  // 방금 끝낸 사람이 "할 일이 하나도 없네"라고 모순되게 말하지 않는다.
+  expect(screen.queryByText(/할 일이 하나도 없네|다음 할 일을 등록해 봐/)).toBeNull();
   fireEvent.press(screen.getByText("오늘 해낸 일 보기"));
   expect(router.push).toHaveBeenLastCalledWith("/today");
 });
