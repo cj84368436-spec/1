@@ -32,6 +32,12 @@ test("웹 export 뒤 404.html은 지금 index.html과 같은 번들을 부른다
   expect(notFound).toContain("entry-aaa.js");
   expect(notFound).not.toContain("entry-old.js");
   expect(output).toContain("entry-aaa.js");
+  // 고정 경로는 404.html이 아니라 자기 셸을 받아 문서 응답이 200이 된다.
+  for (const route of ["home", "report", "store", "settings", "onboarding", "today"]) {
+    const shell = fs.readFileSync(path.join(dir, route, "index.html"), "utf8");
+    expect(shell).toBe(index);
+  }
+  expect(fs.readFileSync(path.join(dir, "tasks", "new", "index.html"), "utf8")).toBe(index);
 });
 
 test("index.html이 없으면 배포 전에 멈춘다", () => {

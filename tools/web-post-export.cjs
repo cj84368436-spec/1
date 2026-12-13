@@ -11,9 +11,15 @@
  *  1. dist/index.html을 dist/404.html로 그대로 복사한다(하위 경로에서도 열리도록
  *     번들 주소는 `/1/...` 절대 경로여야 한다. `<base>`가 있으면 실패로 본다).
  *  2. 두 파일이 같은 entry 번들을 가리키는지 확인한다. 다르면 0이 아닌 코드로 끝난다.
+ *  3. 앱이 가진 고정 경로(/report, /store …)에는 같은 셸을 `경로/index.html`로도 둔다.
+ *     GitHub Pages는 404.html을 HTTP 404로 돌려주기 때문에, 그대로 두면 하위 주소가
+ *     화면은 떠도 문서 응답이 404로 남아 콘솔·네트워크에 에러가 쌓인다.
  */
 const fs = require("fs");
 const path = require("path");
+
+/** 동적 파라미터가 없는 화면들. 목록에 없는 주소는 404.html 셸이 받는다. */
+const staticRoutes = ["home", "report", "store", "settings", "onboarding", "today", "tasks/new"];
 
 const dist = path.resolve(process.argv[2] || path.join(__dirname, "..", "dist"));
 const indexPath = path.join(dist, "index.html");
@@ -54,3 +60,11 @@ if (!same) {
 }
 
 console.log(`[404] dist/404.html을 dist/index.html과 같게 만들었습니다 → ${indexEntries.join(", ")}`);
+
+// 고정 경로 셸: /1/report 같은 주소가 HTTP 200으로 열리게 한다.
+for (const route of staticRoutes) {
+  const dir = path.join(dist, ...route.split("/"));
+  fs.mkdirSync(dir, { recursive: true });
+  fs.writeFileSync(path.join(dir, "index.html"), html);
+}
+console.log(`[404] 고정 경로 셸 ${staticRoutes.length}개를 만들었습니다: ${staticRoutes.map((r) => "/" + r).join(", ")}`);
