@@ -8,4 +8,5 @@ version = '0.1.0'
 
 android {
   namespace 'app.deadline.guide.widgetbridge'
+  sourceSets.main.assets.srcDir file('../../../assets/characters')
 }

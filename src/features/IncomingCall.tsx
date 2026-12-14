@@ -130,7 +130,7 @@ export function IncomingCall({
       count++;
       setVisible(count);
       if (count >= speech.length) clearInterval(timer);
-    }, 45);
+    }, 34);
     return () => clearInterval(timer);
   }, [answered, speech, reduceMotion]);
 
@@ -157,7 +157,7 @@ export function IncomingCall({
                 />
               )}
               <View style={styles.portrait}>
-                <CharacterAvatar info={info} stage="frenzy" size={168} />
+                <CharacterAvatar info={info} stage={answered ? "urgent" : "frenzy"} size={184} />
               </View>
             </View>
             <Text accessibilityRole="header" style={styles.name}>{info.name}</Text>
@@ -222,9 +222,9 @@ const styles = StyleSheet.create({
   statusDot: { width: 7, height: 7, borderRadius: 4, backgroundColor: colors.primary },
   statusText: { fontSize: 14, fontWeight: "600", color: "#CBD5E1" },
   details: { flexGrow: 1, width: "100%", alignItems: "center", justifyContent: "center", paddingVertical: 28 },
-  portraitArea: { width: 202, height: 202, alignItems: "center", justifyContent: "center", marginBottom: 16 },
-  portrait: { width: 168, height: 168, borderRadius: 84, overflow: "hidden", backgroundColor: "#263751" },
-  halo: { position: "absolute", width: 186, height: 186, borderRadius: 93, borderWidth: 1, borderColor: "#48628B", backgroundColor: darkScreen.panel },
+  portraitArea: { width: 224, height: 224, alignItems: "center", justifyContent: "center", marginBottom: 16 },
+  portrait: { width: 184, height: 184, borderRadius: 92, overflow: "hidden", backgroundColor: "#FFE8A0" },
+  halo: { position: "absolute", width: 202, height: 202, borderRadius: 101, borderWidth: 1, borderColor: "#A998FF", backgroundColor: darkScreen.panel },
   name: { color: darkScreen.text, fontSize: 36, fontWeight: "800", textAlign: "center", letterSpacing: -1 },
   title: { color: darkScreen.secondaryText, fontSize: 19, fontWeight: "600", textAlign: "center", marginTop: 12 },
   clock: { ...numericFont, color: colors.primaryTint, fontSize: 15, fontWeight: "600", fontVariant: ["tabular-nums"], textAlign: "center", marginTop: 6 },

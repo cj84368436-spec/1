@@ -169,10 +169,13 @@ export default function Store() {
 
       {!selectedPack && (
         <Card>
-          <View style={styles.section}>
-            <Text style={styles.kicker}>멤버십</Text>
+          <View style={{ backgroundColor: colors.primaryTint, padding: 16, borderRadius: 20, flexDirection: "row", alignItems: "center" }}>
+            <View style={[styles.section, { flex: 1 }]}>
+            <Text style={styles.kicker}>정기 구독</Text>
             <Text accessibilityRole="header" style={styles.proTitle}>{proCopy.title}</Text>
             <Text style={styles.note}>{pro ? "Pro 활성" : "무료 플랜 이용 중"}</Text>
+            </View>
+            <CharacterAvatar info={characterInfo(data, "boss")} stage="urgent" size={80} />
           </View>
           {proCopy.benefits.map(benefit => (
             <View key={benefit} style={styles.benefit}>
@@ -182,22 +185,21 @@ export default function Store() {
           ))}
           <View style={styles.plans}>
             <Button
+              secondary
               title={planTitle("월간 Pro", proCopy.monthlyProductId)}
               disabled={!available(proCopy.monthlyProductId)}
               onPress={() => void buy(proCopy.monthlyProductId)}
             />
             <Button
-              secondary
               title={planTitle("연간 Pro", proCopy.yearlyProductId)}
               disabled={!available(proCopy.yearlyProductId)}
               onPress={() => void buy(proCopy.yearlyProductId)}
             />
           </View>
-          {!storeReady && <View style={styles.storeNotice}>
+          {!storeReady && Platform.OS === "web" ? <Text style={styles.note}>{storeCopy.webNote}</Text> : !storeReady && <View style={styles.storeNotice}>
             <Text style={styles.note}>
               {loading ? "가격 확인 중…" : storeCopy.unavailable}
             </Text>
-            {Platform.OS === "web" && <Text style={styles.note}>{storeCopy.webNote}</Text>}
             {!loading && <Button secondary title="다시 시도" onPress={() => setAttempt(n => n + 1)} />}
           </View>}
           <Text style={styles.note}>
@@ -278,7 +280,7 @@ const styles = StyleSheet.create({
   back: { alignSelf: "flex-start" },
   section: { gap: 4, marginBottom: 4 },
   kicker: { color: colors.primary, fontSize: 13, fontWeight: "700" },
-  proTitle: { color: colors.text, fontSize: 27, fontWeight: "800", letterSpacing: -0.8 },
+  proTitle: { color: colors.text, fontSize: 23, fontWeight: "800", letterSpacing: -0.8 },
   sectionTitle: { color: colors.text, fontSize: 21, fontWeight: "700", marginTop: 8 },
   benefit: { flexDirection: "row", alignItems: "flex-start", gap: 8 },
   check: { color: colors.primary, fontSize: 16, fontWeight: "700" },

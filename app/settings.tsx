@@ -149,10 +149,13 @@ export default function Settings() {
 
   return (
     <Page>
-      <View style={{ alignSelf: "flex-start" }}><Button variant="ghost" title="돌아가기" onPress={goBack} /></View>
-      <Title>설정</Title>
+      <View style={{ flexDirection: "row", justifyContent: "space-between", alignItems: "center" }}>
+        <Title>설정</Title>
+        <Button variant="ghost" title="돌아가기" onPress={goBack} />
+      </View>
       <Card>
         <SectionTitle>알림</SectionTitle>
+        <Button secondary title="화면 위 잔소리 관리" onPress={() => router.push("/companion")} />
         <Toggle label="기기 알림 받기" value={data.settings.enabled} disabled={busy} onChange={enable} />
         <Text style={styles.note}>기기 알림을 꺼도 홈에서 직접 전화를 걸 수 있어요.</Text>
         <Label>방해 금지 시간</Label>

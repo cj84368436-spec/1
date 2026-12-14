@@ -81,7 +81,7 @@ export const proCopy = {
   monthlyProductId: productIds.proMonthly,
   yearlyProductId: productIds.proYearly,
   benefits: [
-    "실제 내 지인 사진·이름·말투 커스텀",
+    "사진·이름·말투로 내 캐릭터 만들기",
     "잠금 캐릭터 4종 전부 사용",
     "새 캐릭터·대사 업데이트 포함",
   ],
@@ -111,7 +111,7 @@ export const storeCopy = {
   unavailable:
     "지금은 스토어에 연결할 수 없어요. 잠시 후 다시 시도해 주세요.",
   webNote:
-    "웹 미리보기에서는 결제할 수 없어요. 앱에서 같은 가격으로 살 수 있어요.",
+    "결제는 앱에서만 가능해요. 최종 가격은 Google Play에서 확인하세요.",
   priceNote:
     "표시한 금액은 앱에 안내된 기준 가격이에요. 실제 결제 금액은 스토어에서 확인할 수 있어요.",
 };

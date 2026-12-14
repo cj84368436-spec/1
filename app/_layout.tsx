@@ -1,3 +1,4 @@
+import { CompanionLayer } from "../src/features/CompanionLayer";
 import "../src/services/webFont";
 import "../src/services/alertWeb";
 import React, { useCallback, useEffect, useState } from "react";
@@ -66,6 +67,7 @@ function Routes({ notice: initial }: { notice?: { message: string } }) {
                 : "card",
           })}
         />
+        <CompanionLayer />
         {notice && (
           <View
             style={{

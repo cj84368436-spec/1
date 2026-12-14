@@ -27,6 +27,17 @@ class WidgetBridgeModule : Module() {
   override fun definition() = ModuleDefinition {
     Name("WidgetBridge")
 
+    Function("canFloat") { appContext.reactContext?.let { CompanionService.allowed(it) } ?: false }
+    Function("floatPermission") { appContext.currentActivity?.let { CompanionService.request(it) }; Unit }
+    Function("floatTask") { json: String ->
+      appContext.currentActivity?.let { CompanionService.start(it, json) } ?: false
+    }
+    Function("floatingId") { CompanionService.activeId }
+    Function("syncFloat") { json: String ->
+      appContext.reactContext?.let { CompanionService.sync(it, json) }
+      Unit
+    }
+
     Function("save") { json: String ->
       val context = appContext.reactContext ?: return@Function
       context.getSharedPreferences(prefs, Context.MODE_PRIVATE)

@@ -115,7 +115,7 @@ export function Button({
 const styles = StyleSheet.create({
   page: { flex: 1 },
   content: {
-    paddingHorizontal: 20, paddingTop: 16, paddingBottom: 28, gap: 16,
+    paddingHorizontal: 16, paddingTop: 16, paddingBottom: 28, gap: 16,
     width: "100%", maxWidth: 640, alignSelf: "center", flexGrow: 1,
   },
   floatingClearance: { paddingBottom: 88 },
@@ -126,24 +126,22 @@ const styles = StyleSheet.create({
   heading: { color: colors.text, fontSize: 30, lineHeight: 39, fontWeight: "800", letterSpacing: -1 },
   label: { color: colors.muted, fontSize: 15, lineHeight: 22 },
   card: {
-    borderRadius: 20, padding: 20, gap: 12, borderWidth: 1, borderColor: colors.border,
-    shadowColor: colors.text, shadowOpacity: 0.055, shadowOffset: { width: 0, height: 3 },
-    shadowRadius: 8, elevation: 2,
+    borderRadius: 24, padding: 16, gap: 16,
   },
   button: {
-    minHeight: 48, paddingHorizontal: 16, paddingVertical: 10, justifyContent: "center",
-    alignItems: "center", borderRadius: 14, borderWidth: 1, borderColor: "transparent",
+    minHeight: 52, paddingHorizontal: 16, paddingVertical: 10, justifyContent: "center",
+    alignItems: "center", borderRadius: 16, borderWidth: 1, borderColor: "transparent",
   },
   primary: { backgroundColor: colors.primary },
-  secondary: { backgroundColor: colors.surface, borderColor: colors.border },
+  secondary: { backgroundColor: colors.primaryTint },
   ghost: { backgroundColor: "transparent" },
   buttonLabel: { color: colors.text, fontSize: 16, lineHeight: 22, textAlign: "center", fontWeight: "700" },
   primaryLabel: { color: colors.onPrimary, fontWeight: "800" },
   ghostLabel: { color: colors.accentInk },
-  pressed: { opacity: 0.78 },
+  pressed: { opacity: 0.84, transform: [{ scale: 0.975 }] },
   // 꺼진 버튼도 글자가 읽히도록 흐리게 덮지 않고, 배경과 글자색만 낮춘다.
   disabled: { opacity: 1, backgroundColor: colors.primaryTint, borderColor: colors.border },
-  disabledLabel: { color: "#5F544D" },
+  disabledLabel: { color: colors.muted },
 });
 export const row = StyleSheet.create({
   wrap: { flexDirection: "row", flexWrap: "wrap", gap: 8 },

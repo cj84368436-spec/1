@@ -115,6 +115,11 @@ export function WalkingCharacterStage({
 
   // 잔소리 목록이 바뀌면(단계·담당이 바뀌면) 첫 줄부터 다시 시작한다.
   useEffect(() => setIndex(0), [roasts]);
+  useEffect(() => {
+    if (reduceMotion || roasts.length < 2 || mode === "runaway") return;
+    const timer = setTimeout(() => setIndex(i => (i + 1) % roasts.length), 9000);
+    return () => clearTimeout(timer);
+  }, [index, reduceMotion, roasts, mode]);
 
   useEffect(() => {
     let alive = true;
@@ -303,7 +308,7 @@ export function WalkingCharacterStage({
 
 const styles = StyleSheet.create({
   stage: {
-    minHeight: walkingStageHeight, alignItems: "center", paddingTop: 12,
+    minHeight: walkingStageHeight, alignItems: "center", paddingTop: 24,
     // 말풍선이 길어져도 캐릭터 머리와 겹치지 않게, 그림 높이만큼 아래를 비워 둔다.
     paddingBottom: figureHeight + groundLine + 8, overflow: "hidden",
     backgroundColor: colors.primaryTint,
@@ -311,15 +316,15 @@ const styles = StyleSheet.create({
   photoStage: { paddingBottom: figureHeight + groundLine + 12 },
   spotlight: {
     position: "absolute", bottom: -30, width: 300, height: 300, borderRadius: 150,
-    backgroundColor: colors.background, opacity: 0.78,
+    backgroundColor: "#FFF0AF",
   },
   floor: {
     position: "absolute", bottom: -88, left: "-10%", width: "120%", height: 114,
-    borderTopLeftRadius: "50%", borderTopRightRadius: "50%", backgroundColor: colors.border,
+    borderTopLeftRadius: "50%", borderTopRightRadius: "50%", backgroundColor: "#D6CDFE",
   },
   bubble: {
-    borderRadius: 16, borderWidth: 1, borderColor: colors.border, backgroundColor: colors.surface, paddingHorizontal: 15,
-    paddingVertical: 10, alignItems: "center",
+    borderRadius: 20, backgroundColor: colors.surface, paddingHorizontal: 15,
+    paddingVertical: 16, alignItems: "center",
   },
   quote: { color: colors.text, textAlign: "center", fontSize: 17, fontWeight: "700", lineHeight: 24 },
   tail: {

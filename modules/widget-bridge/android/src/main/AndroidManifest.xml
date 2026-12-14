@@ -1,1 +1,10 @@
-<manifest xmlns:android="http://schemas.android.com/apk/res/android" />
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+  <application>
+    <service android:name="app.deadline.guide.widget.CompanionService"
+      android:exported="false" android:stopWithTask="true"
+      android:foregroundServiceType="specialUse">
+      <property android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE"
+        android:value="User-started floating task reminder for one selected deadline, draggable and dismissible from the overlay or notification." />
+    </service>
+  </application>
+</manifest>
