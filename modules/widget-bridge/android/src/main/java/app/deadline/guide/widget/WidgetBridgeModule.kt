@@ -39,21 +39,25 @@ class WidgetBridgeModule : Module() {
     }
 
     Function("save") { json: String ->
-      val context = appContext.reactContext ?: return@Function
-      context.getSharedPreferences(prefs, Context.MODE_PRIVATE)
-        .edit()
-        .putString("widget", json)
-        .apply()
-      refresh(context)
+      appContext.reactContext?.let { context ->
+        context.getSharedPreferences(prefs, Context.MODE_PRIVATE)
+          .edit()
+          .putString("widget", json)
+          .apply()
+        refresh(context)
+      }
+      Unit
     }
 
     Function("clear") {
-      val context = appContext.reactContext ?: return@Function
-      context.getSharedPreferences(prefs, Context.MODE_PRIVATE)
-        .edit()
-        .remove("widget")
-        .apply()
-      refresh(context)
+      appContext.reactContext?.let { context ->
+        context.getSharedPreferences(prefs, Context.MODE_PRIVATE)
+          .edit()
+          .remove("widget")
+          .apply()
+        refresh(context)
+      }
+      Unit
     }
   }
 }
