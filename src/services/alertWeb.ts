@@ -41,8 +41,10 @@ function showPreviewAlert(
   const card = document.createElement("div");
   card.setAttribute("role", "dialog");
   card.setAttribute("aria-modal", "true");
+  card.setAttribute("aria-label", title || "알림");
+  const previous = document.activeElement;
   card.style.cssText =
-    `width:100%;max-width:320px;background:${colors.surface};border:1px solid ${colors.border};` +
+    `width:100%;max-width:320px;box-sizing:border-box;max-height:90vh;overflow:auto;background:${colors.surface};border:1px solid ${colors.border};` +
     "border-radius:18px;padding:20px 18px 14px;box-shadow:0 18px 48px rgba(53,45,41,.24);";
 
   if (title) {
@@ -70,6 +72,7 @@ function showPreviewAlert(
     if (closed) return;
     closed = true;
     overlay.remove();
+    if (previous instanceof HTMLElement) previous.focus();
   };
 
   list.forEach((b) => {
@@ -78,7 +81,7 @@ function showPreviewAlert(
     el.textContent = b.text ?? "확인";
     el.style.cssText =
       "appearance:none;border:0;cursor:pointer;font-family:inherit;font-size:14px;font-weight:700;" +
-      "padding:10px 14px;border-radius:10px;" + buttonStyle(b);
+      "min-height:44px;padding:10px 14px;border-radius:10px;" + buttonStyle(b);
     el.addEventListener("click", (event) => {
       event.stopPropagation();
       close();
@@ -95,23 +98,30 @@ function showPreviewAlert(
   overlay.appendChild(card);
   document.body.appendChild(overlay);
 
-  if (options?.cancelable !== false && options?.onDismiss) {
-    overlay.addEventListener("click", () => {
-      if (closed) return;
+  const controls = Array.from(row.querySelectorAll("button"));
+  controls[0]?.focus();
+  const dismiss = () => {
+    if (closed || options?.cancelable === false) return;
+    const cancel = list.findIndex(button => button.style === "cancel");
+    if (cancel >= 0) controls[cancel].click();
+    else if (options?.onDismiss) {
       close();
-      options.onDismiss?.();
-    });
-    document.addEventListener(
-      "keydown",
-      (event) => {
-        if (event.key === "Escape" && !closed) {
-          close();
-          options.onDismiss?.();
-        }
-      },
-      { once: true },
-    );
-  }
+      options.onDismiss();
+    } else if (list.length === 1 && !list[0].onPress) close();
+  };
+  overlay.addEventListener("click", event => {
+    if (event.target === overlay) dismiss();
+  });
+  overlay.addEventListener("keydown", event => {
+    if (event.key === "Escape") {
+      event.stopPropagation();
+      dismiss();
+    }
+    if (event.key !== "Tab") return;
+    event.preventDefault();
+    const index = controls.findIndex(button => button === document.activeElement);
+    controls[(index + (event.shiftKey ? -1 : 1) + controls.length) % controls.length]?.focus();
+  });
 }
 
 if (Platform.OS === "web") {

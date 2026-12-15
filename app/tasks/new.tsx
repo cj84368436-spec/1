@@ -201,6 +201,7 @@ export default function NewTask() {
 
   const guideInfo = characterInfo(data, guide);
   const repeatLabel = repeat === "none" ? "반복 없음" : repeatChoices.find(item => item.value === repeat)!.label;
+  const elapsed = +due <= now && +due !== task?.due;
   const optionsSummary = category + " · " + repeatLabel;
   return (
     <Page>
@@ -301,7 +302,8 @@ export default function NewTask() {
           </View>
         </View>}
       </View>
-      <Button title={task ? "변경 저장" : "등록하기"} disabled={saving || !title.trim() || (picking && Platform.OS !== "web")} onPress={save} />
+      {elapsed && <Text accessibilityRole="alert" style={styles.error}>마감 시각이 지났어요. 앞으로의 시간을 골라 주세요.</Text>}
+      <Button title={saving ? "저장 중…" : task ? "변경 저장" : "등록하기"} disabled={saving || elapsed || !title.trim() || (picking && Platform.OS !== "web")} onPress={save} />
       <Button variant="ghost" title={first ? "체험으로 돌아가기" : "홈으로"} disabled={saving}
         onPress={() => router.replace(first ? "/onboarding" : "/home")} />
     </Page>
@@ -309,6 +311,7 @@ export default function NewTask() {
 }
 
 const styles = StyleSheet.create({
+  error: { color: colors.danger, fontSize: 15, fontWeight: "600" },
   section: { gap: 8 },
   heading: { color: colors.text, fontSize: 16, fontWeight: "700" },
   caption: { color: colors.muted, fontSize: 13, lineHeight: 19 },

@@ -4,6 +4,7 @@ import { Alert } from "react-native";
 import { router } from "expo-router";
 import { session } from "./fixtures";
 import { act, fireEvent, render, screen, within } from "@testing-library/react-native";
+import { idleLines, nightIdleLines } from "../src/content/lines";
 import Home from "../app/(tabs)/home";
 import type { Data } from "../src/domain/types";
 import { emptyData } from "../src/domain/types";
@@ -135,17 +136,25 @@ test("더보기에서 변명과 대출을 열고 위젯은 성적표에서 확�
   expect(screen.queryByText("오늘 마감 1건")).toBeNull();
 });
 
+test("홈에서 집중 시간을 바로 설정할 수 있다", () => {
+  render(<Home />);
+  fireEvent.press(screen.getByRole("button", { name: "집중 시간 설정" }));
+  expect(router.push).toHaveBeenLastCalledWith("/focus/a");
+});
+
 test("홈 위쪽 무대에 가장 급한 할 일의 캐릭터가 잔소리를 띄운다", () => {
   render(<Home />);
   expect(screen.getByTestId("walking-stage")).toBeTruthy();
   expect(screen.getByLabelText("지도교수님 다른 잔소리 듣기")).toBeTruthy();
 });
 
-test("할 일이 없으면 대표 캐릭터가 산책하며 등록을 권한다", () => {
+test.each([[12, idleLines[0]], [2, nightIdleLines[0]]] as const)(
+  "할 일이 없으면 %i시의 대사와 등록 버튼을 보여 준다", (hour, greeting) => {
+  jest.spyOn(Date, "now").mockReturnValue(new Date(2026, 5, 1, hour).getTime());
   mockData = { ...mockData, tasks: [] };
   render(<Home />);
   expect(screen.getByTestId("walking-stage")).toBeTruthy();
-  expect(screen.getByText(/할 일이 하나도 없네|다음 할 일을 등록해 봐/)).toBeTruthy();
+  expect(screen.getByText(greeting)).toBeTruthy();
   expect(screen.getByText("남은 할 일이 없어요")).toBeTruthy();
   fireEvent.press(screen.getByRole("button", { name: "할 일 등록" }));
   expect(router.push).toHaveBeenLastCalledWith("/tasks/new");

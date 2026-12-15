@@ -46,7 +46,7 @@ const moods = { calm: "여유롭게 대기 중", urgent: "조급해지는 중", 
 function remainingTime(due: number, now: number) {
   const minutes = Math.ceil(Math.abs(due - now) / 60000);
   if (minutes >= 1440) return Math.floor(minutes / 1440) + "일 " + Math.floor(minutes % 1440 / 60) + "시간";
-  if (minutes >= 60) return Math.floor(minutes / 60) + "시간 " + minutes % 60 + "분";
+  if (minutes >= 60) return Math.floor(minutes / 60) + "시간" + (minutes % 60 ? " " + minutes % 60 + "분" : "");
   return minutes + "분";
 }
 
@@ -212,6 +212,7 @@ export default function Home() {
     return rows;
   }
 
+  const empty = !first && !latestDone;
   const updates = missing.length + runaways.length + (loan && loanTask ? 1 : 0);
   const sheetRows = actionTask ? actionRows(actionTask) : [];
   return (
@@ -253,7 +254,10 @@ export default function Home() {
               </Pressable>
             </View>
             <View style={styles.taskHeading}>
-              <Text style={styles.eyebrow}>지금 해야 할 일</Text>
+              <View style={styles.dueRow}>
+                <Ionicons name="calendar-outline" size={16} color={colors.accentInk} />
+                <Text style={styles.eyebrow}>{deadlineTime.format(first.due)} 마감</Text>
+              </View>
               <Text accessibilityRole="header" style={styles.title}>{first.title}</Text>
             </View>
             <View style={styles.countdown}>
@@ -276,7 +280,14 @@ export default function Home() {
                 <Text style={styles.todayChipText}>오늘 {todayDone.length}개 완료</Text>
               </View>
             )}
-            <Button {...focusAction(first.id)} />
+            <View style={styles.quickActions}>
+              <View style={{ flex: 1 }}><Button {...focusAction(first.id)} /></View>
+              <Pressable accessibilityRole="button" accessibilityLabel="집중 시간 설정"
+                onPress={() => router.push("/focus/" + first.id)}
+                style={({ pressed }) => [styles.timer, pressed && styles.pressed]}>
+                <Ionicons name="timer-outline" size={24} color={colors.primary} />
+              </Pressable>
+            </View>
           </View>
         ) : (
           <View style={styles.note}>
@@ -306,7 +317,10 @@ export default function Home() {
                 <Button secondary title="하나 더 등록" onPress={() => router.push("/tasks/new")} />
               </>
             ) : (
-              <Label>오른쪽 +를 눌러 새 할 일을 등록해 보세요.</Label>
+              <>
+                <Label>할 일과 마감을 정하면 담당 캐릭터가 시작할 때를 알려줘요.</Label>
+                <Button title="할 일 등록" onPress={() => router.push("/tasks/new")} />
+              </>
             )}
           </View>
         )}
@@ -319,7 +333,7 @@ export default function Home() {
             style={({ pressed }) => [styles.drawerHead, pressed && styles.pressed]}>
             <Text style={styles.drawerTitle}>할 일 관리</Text>
             <Text style={styles.drawerCount}>
-              {updates ? "상태 " + updates + "건" : "다른 할 일 " + others.length + " · 완료 " + done.length}
+              {updates ? "상태 " + updates + "건" : "진행 " + tasks.length + " · 완료 " + done.length}
             </Text>
             <Ionicons name={drawerOpen ? "chevron-up" : "chevron-down"} size={16} color={colors.muted} />
           </Pressable>
@@ -381,10 +395,10 @@ export default function Home() {
             <Button title="새 할 일 등록" onPress={() => router.push("/tasks/new")} />
           </View>}
         </View>
-        {!drawerOpen && <Pressable accessibilityRole="button" accessibilityLabel="할 일 등록"
+        {!drawerOpen && !empty && <Pressable accessibilityRole="button" accessibilityLabel="할 일 등록"
           onPress={() => router.push("/tasks/new")}
           style={({ pressed }) => [styles.add, pressed && styles.pressed]}>
-          <Ionicons name="add" size={24} color={colors.accentInk} />
+          <Ionicons name="add" size={24} color={colors.onPrimary} />
         </Pressable>}
       </View>
     </Page>
@@ -451,15 +465,18 @@ const styles = StyleSheet.create({
   dot: { width: 7, height: 7, borderRadius: 4, backgroundColor: colors.primary },
   urgentDot: { backgroundColor: colors.danger },
   speakerText: { flexShrink: 1, color: colors.text, fontSize: 14, fontWeight: "700" },
-  taskHeading: { gap: 2 },
+  dueRow: { flexDirection: "row", alignItems: "center", gap: 5 },
+  quickActions: { flexDirection: "row", alignItems: "center", gap: 10 },
+  timer: { width: 52, height: 52, borderRadius: 16, backgroundColor: colors.primaryTint, alignItems: "center", justifyContent: "center" },
+  taskHeading: { gap: 6 },
   tools: { flexDirection: "row", alignItems: "flex-start", gap: 10 },
   iconButton: { width: 44, height: 44, borderRadius: 22, backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.border, alignItems: "center", justifyContent: "center" },
   more: { minWidth: 44, minHeight: 44, marginVertical: -9, alignItems: "center", justifyContent: "center" },
-  eyebrow: { fontSize: 14, fontWeight: "700", color: colors.accentInk },
+  eyebrow: { flexShrink: 1, fontSize: 14, fontWeight: "700", color: colors.accentInk },
   title: { fontSize: 28, fontWeight: "800", letterSpacing: -0.8, color: colors.text },
   countdown: { flexDirection: "row", flexWrap: "wrap", alignItems: "baseline", gap: 7 },
   deadlineLabel: { fontSize: 14, fontWeight: "600", color: colors.muted },
-  time: { ...numericFont, fontSize: 34, fontWeight: "800", letterSpacing: -1, fontVariant: ["tabular-nums"], color: colors.text },
+  time: { ...numericFont, flexShrink: 1, fontSize: 30, fontWeight: "800", letterSpacing: -1, fontVariant: ["tabular-nums"], color: colors.text },
   actions: { gap: 10, borderTopWidth: 1, borderColor: colors.border, paddingTop: 12 },
   drawer: { flex: 1, borderWidth: 1, borderColor: colors.border, backgroundColor: colors.surface, borderRadius: 16, overflow: "hidden" },
   drawerHead: { minHeight: 48, flexDirection: "row", alignItems: "center", flexWrap: "wrap", gap: 10, paddingHorizontal: 16, paddingVertical: 12 },
@@ -470,7 +487,7 @@ const styles = StyleSheet.create({
   taskRow: { minHeight: 44, flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: 10 },
   taskLabel: { flex: 1, gap: 4 },
   secondary: { fontSize: 14, color: colors.muted },
-  add: { width: 48, height: 48, borderRadius: 24, backgroundColor: colors.primaryTint,
+  add: { width: 48, height: 48, borderRadius: 24, backgroundColor: colors.primary,
     borderWidth: 1, borderColor: colors.border, alignItems: "center", justifyContent: "center" },
   pressed: { opacity: 0.7 },
   deferred: { alignSelf: "flex-start", flexDirection: "row", alignItems: "center", gap: 6,

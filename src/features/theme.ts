@@ -1,17 +1,17 @@
 import { Platform } from "react-native";
 
 export const colors = {
-  background: "#FAF6EE",
+  background: "#F6F6FC",
   surface: "#FFFFFF",
-  border: "#E8DDD0",
-  primary: "#E56945",
-  danger: "#CE4545",
-  success: "#2D8A56",
-  text: "#352D29",
-  muted: "#7A6D65",
-  primaryTint: "#EFE5D5",
-  onPrimary: "#2B211B",
-  accentInk: "#A43E24",
+  border: "#E2E1EF",
+  primary: "#6142D9",
+  danger: "#B72D48",
+  success: "#13744C",
+  text: "#211E39",
+  muted: "#64627A",
+  primaryTint: "#EBE7FF",
+  onPrimary: "#FFFFFF",
+  accentInk: "#5031BD",
   dangerTint: "#FAE7E3",
   successTint: "#E6F2E7",
 } as const;

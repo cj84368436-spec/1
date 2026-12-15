@@ -63,6 +63,7 @@ export function Page({
       style={[styles.page, { backgroundColor: tone }]}
     >
       <ScrollView
+        automaticallyAdjustKeyboardInsets
         keyboardShouldPersistTaps="handled"
         showsVerticalScrollIndicator={false}
         contentContainerStyle={[styles.content, tabPage && styles.tabContent, floating != null && styles.floatingClearance, contentContainerStyle]}
@@ -131,8 +132,8 @@ const styles = StyleSheet.create({
     shadowRadius: 8, elevation: 2,
   },
   button: {
-    minHeight: 48, paddingHorizontal: 16, paddingVertical: 10, justifyContent: "center",
-    alignItems: "center", borderRadius: 14, borderWidth: 1, borderColor: "transparent",
+    minHeight: 52, paddingHorizontal: 16, paddingVertical: 10, justifyContent: "center",
+    alignItems: "center", borderRadius: 16, borderWidth: 1, borderColor: "transparent",
   },
   primary: { backgroundColor: colors.primary },
   secondary: { backgroundColor: colors.surface, borderColor: colors.border },
@@ -143,7 +144,7 @@ const styles = StyleSheet.create({
   pressed: { opacity: 0.78 },
   // 꺼진 버튼도 글자가 읽히도록 흐리게 덮지 않고, 배경과 글자색만 낮춘다.
   disabled: { opacity: 1, backgroundColor: colors.primaryTint, borderColor: colors.border },
-  disabledLabel: { color: "#5F544D" },
+  disabledLabel: { color: colors.muted },
 });
 export const row = StyleSheet.create({
   wrap: { flexDirection: "row", flexWrap: "wrap", gap: 8 },

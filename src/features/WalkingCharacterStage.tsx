@@ -269,6 +269,10 @@ export function WalkingCharacterStage({
         <>
           <View pointerEvents="none" style={styles.spotlight} />
           <View pointerEvents="none" style={styles.floor} />
+          <View pointerEvents="none" accessible={false} style={StyleSheet.absoluteFill}>
+            <Text style={[styles.spark, { left: "11%", bottom: "35%" }]}>✦</Text>
+            <Text style={[styles.spark, { right: "12%", bottom: "49%", fontSize: 20 }]}>✦</Text>
+          </View>
           <View style={[styles.bubble, { width: bubbleWidth }]}>
             <Text accessibilityLiveRegion="polite" style={styles.quote}>{text}</Text>
             <View pointerEvents="none" style={styles.tail} />
@@ -315,7 +319,7 @@ const styles = StyleSheet.create({
   },
   floor: {
     position: "absolute", bottom: -88, left: "-10%", width: "120%", height: 114,
-    borderTopLeftRadius: "50%", borderTopRightRadius: "50%", backgroundColor: colors.border,
+    borderTopLeftRadius: "50%", borderTopRightRadius: "50%", backgroundColor: "#D6CEFF",
   },
   bubble: {
     borderRadius: 16, borderWidth: 1, borderColor: colors.border, backgroundColor: colors.surface, paddingHorizontal: 15,
@@ -329,6 +333,7 @@ const styles = StyleSheet.create({
   shadowTrack: {
     position: "absolute", left: edge, bottom: groundLine - 3, width: figureWidth, alignItems: "center",
   },
+  spark: { position: "absolute", fontSize: 32, color: "#AD94FA" },
   shadow: { width: 92, height: 8, borderRadius: "50%", backgroundColor: colors.muted, opacity: 0.2 },
   figure: { position: "absolute", left: edge, width: figureWidth, height: figureHeight },
   emptyStage: { padding: 16, paddingBottom: 16, justifyContent: "center", backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.border },
