@@ -145,7 +145,7 @@ test("야간 빈 홈에는 야간 대사가 나온다", () => {
   jest.spyOn(Date, "now").mockReturnValue(new Date(2026, 11, 14, 23).getTime());
   mockData = { ...mockData, tasks: [] };
   render(<Home />);
-  expect(screen.getByText(/이 시간까지 안 자고|밤새 버티는 건|조용한 밤이네/)).toBeTruthy();
+  expect(screen.getByText(/내일 아침에 뭐부터 할까|밤에는 나도 쉬어|조용한 밤이네/)).toBeTruthy();
 });
 
 test("할 일이 없으면 대표 캐릭터가 산책하며 등록을 권한다", () => {

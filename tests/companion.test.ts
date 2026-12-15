@@ -1,4 +1,6 @@
-import {companionPlan, historyLine} from "../src/domain/companion";
+import { delayLine, topicLine } from "../src/content/delays";
+import { characterIds } from "../src/domain/types";
+import {companionPlan, historyLine, inAppLine} from "../src/domain/companion";
 import {data,event,NOW,session,task} from "./fixtures";
 
 const job = task({id:"a"});
@@ -45,4 +47,29 @@ test("다정한 단계에서는 마감 직전에도 매운맛 대사가 나오�
   const d=data({tasks:[job]});
   const plan=companionPlan(d,"a",NOW,"다정하게");
   expect(plan?.last[1]).toContain("괜찮아요");
+});
+
+test("연기와 시간 대출만 세고 할 일 소재는 앱에서만 쓴다", () => {
+  const english = {...job, title:"영어 공부하기"};
+  const events = (["postponed","loan_taken","excuse","call_declined"] as const).map((kind,i) =>
+    event({kind,actionId:String(i),taskId:english.id}));
+  const d = data({tasks:[english], events});
+  expect(inAppLine(d,english,NOW)).toContain("Tomorrow");
+  expect(inAppLine({...d,events:events.slice(0,1)},english,NOW)).toContain("1번");
+  for (const level of ["다정하게","현실적으로","매운맛"] as const) {
+    const overlay = companionPlan(d,english.id,NOW,level)!;
+    expect(JSON.stringify(overlay)).not.toMatch(/영어|Tomorrow/);
+    expect(overlay.calm[0] === delayLine("professor",2)).toBe(level==="매운맛");
+  }
+});
+
+test("여섯 말투는 연기 횟수에 따라 바뀌며 임의 제목을 억지로 분류하지 않는다", () => {
+  for (const tone of characterIds) {
+    const jokes = Array.from({length:6},(_,i)=>delayLine(tone,i+1).split(" · ")[1]);
+    expect(new Set(jokes).size).toBe(6);
+    expect(delayLine(tone,50)).not.toContain("undefined");
+  }
+  expect(topicLine("운동 금지","coach")).toBeUndefined();
+  expect(topicLine("설거지 하기","coach")).toContain("첫 그릇");
+  expect(topicLine("자기소개서 작성","boss")).toContain("책임감");
 });

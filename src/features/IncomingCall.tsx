@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import {
-  AccessibilityInfo, Animated, AppState, Pressable, ScrollView, StyleSheet, Text, View,
+  AccessibilityInfo, Animated, AppState, Platform, Pressable, ScrollView, StyleSheet, Text, View,
 } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import Ionicons from "@expo/vector-icons/Ionicons";
@@ -17,6 +17,7 @@ import { useClock } from "./ui";
 interface CallProps {
   info: CharacterInfo;
   title: string;
+  roast?: string | null;
   due: number;
   startTitle: string;
   onStart: () => void;
@@ -57,7 +58,7 @@ function RingControl({ answer = false, label, disabled, onPress }: {
 }
 
 export function IncomingCall({
-  info, title, due, startTitle, onStart, onClose, onDecline, onSnooze, busy, demo,
+  info, title, roast, due, startTitle, onStart, onClose, onDecline, onSnooze, busy, demo,
 }: CallProps) {
   const now = useClock();
   const focused = useIsFocused();
@@ -67,7 +68,7 @@ export function IncomingCall({
   const [pulse] = useState(() => new Animated.Value(0));
   const [seed] = useState(Date.now);
   const [visible, setVisible] = useState(0);
-  const speech = openings[info.tone](title) + " " + line(info.tone, "frenzy", seed);
+  const speech = roast ?? openings[info.tone](title) + " " + line(info.tone, "frenzy", seed);
   const seconds = Math.max(0, Math.ceil((due - now) / 1000));
 
   useEffect(() => {
@@ -105,6 +106,8 @@ export function IncomingCall({
 
   useEffect(() => {
     if (answered || !focused || !active) return;
+    // A direct web link has no interaction authorizing autoplay or vibration.
+    if (Platform.OS === "web" && !navigator.userActivation?.hasBeenActive) return;
     const player = createAudioPlayer(require("../../assets/ring.wav"));
     let live = true;
     void setAudioModeAsync({ playsInSilentMode: true }).then(() => {

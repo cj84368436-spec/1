@@ -39,14 +39,14 @@ export const characterPacks: PackCopy[] = [
     productId: productIds.packCoach,
     entitlement: entitlementIds.coach,
     title: "헬스장 관장님 팩",
-    tagline: "운동 안 가면 회원권이 아깝다고 알려 주는 단골.",
+    tagline: "무슨 일이든 끝낼 때까지 목청껏 재촉합니다.",
   },
   {
     character: "roommate",
     productId: productIds.packRoommate,
     entitlement: entitlementIds.roommate,
     title: "결벽증 룸메 팩",
-    tagline: "네 컵 하나로 하루 종일 잔소리하는 집주인.",
+    tagline: "네 할 일이랑 너보다 더 친해진 룸메이트.",
   },
   {
     character: "ex",
@@ -91,10 +91,10 @@ export const proCopy = {
 export const customTones: { id: PresetCharacter; label: string; sample: string }[] =
   [
     { id: "mom", label: "엄마 말투", sample: "밥은 먹었어? 그것부터 하고." },
-    { id: "professor", label: "지도교수 말투", sample: "오늘 한 문장만 제출해 보죠." },
+    { id: "professor", label: "지도교수 말투", sample: "혹시 이 과목 청강하십니까?" },
     { id: "boss", label: "팀장님 말투", sample: "마감은 준비를 기다려 주지 않습니다." },
-    { id: "coach", label: "관장님 말투", sample: "말로 하는 운동은 근손실 온다." },
-    { id: "roommate", label: "룸메 말투", sample: "그 컵 하나만 치우고 쉬어." },
+    { id: "coach", label: "관장님 말투", sample: "회원님 목표인데 왜 제 목이 쉬죠?" },
+    { id: "roommate", label: "룸메 말투", sample: "이거 언제 나가? 월세 세 등분 하게." },
     { id: "ex", label: "전 애인 말투", sample: "역시. 알던 사람이라 놀랍지도 않네." },
   ];
 

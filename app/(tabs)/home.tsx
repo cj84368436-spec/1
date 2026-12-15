@@ -1,4 +1,4 @@
-import { historyLine } from "../../src/domain/companion";
+import { inAppLine } from "../../src/domain/companion";
 import { floatingId } from "../../src/services/companion";
 import { useMemo, useState } from "react";
 import {
@@ -107,7 +107,7 @@ export default function Home() {
   const kind = roamTask ? roamStage : latestDone ? "praise" : undefined;
   // 대사 풀은 시간대가 바뀔 때만 다시 고른다.
   const hour = Math.floor(now / 3600000);
-  const memory = roamTask && historyLine(data, roamTask, now);
+  const memory = roamTask && inAppLine(data, roamTask, now);
   const roamRoasts = useMemo(() => {
     const at = hour * 3600000;
     const pool = kind ? linesFor(voice, kind, tone, at) : idleLinesFor(at);

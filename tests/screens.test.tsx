@@ -227,7 +227,7 @@ test.each([
   fireEvent.press(screen.getByText("30분 뒤"));
   fireEvent.press(screen.getByRole("button", { name: label }));
   fireEvent.press(screen.getByRole("button", { name: "지도교수님" }));
-  expect(screen.getByText("“오늘 한 문장만 제출해 보죠.”")).toBeTruthy();
+  expect(screen.getByText("“혹시 이 과목 청강하십니까?”")).toBeTruthy();
   await act(async () => { fireEvent.press(screen.getByText("등록하기")); });
   expect(mockData.tasks.at(-1)).toMatchObject({ character: "professor", due });
 });

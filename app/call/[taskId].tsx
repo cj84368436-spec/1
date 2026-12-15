@@ -4,6 +4,7 @@ import { characterInfo } from "../../src/content/characters";
 import { withJosa } from "../../src/content/josa";
 import { line } from "../../src/content/select";
 import { isRunaway, recordEvent } from "../../src/domain/state";
+import { inAppLine } from "../../src/domain/companion";
 import { IncomingCall } from "../../src/features/IncomingCall";
 import {
   Button, Card, Label, Page, Title, failure, goBack, Missing, useBanner, useTask,
@@ -77,6 +78,7 @@ export default function Call() {
       key={task.id}
       info={info}
       title={task.title}
+      roast={inAppLine(data, task, Date.now())}
       due={task.due}
       startTitle="지금 25분 집중 시작"
       onStart={() => router.replace({ pathname: "/focus/[taskId]", params: { taskId: task.id, start: "1" } })}
