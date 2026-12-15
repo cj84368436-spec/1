@@ -1,3 +1,4 @@
+import { measure } from "../src/qaMetrics";
 import { CompanionLayer } from "../src/features/CompanionLayer";
 import "../src/services/webFont";
 import "../src/services/alertWeb";
@@ -6,7 +7,7 @@ import { DefaultTheme, ThemeProvider } from "@react-navigation/native";
 import { StatusBar } from "expo-status-bar";
 import { colors } from "../src/features/theme";
 import { Stack } from "expo-router";
-import { Alert, Pressable, Text, View } from "react-native";
+import { Alert, AppState, Pressable, Text, View } from "react-native";
 import {
   SafeAreaProvider,
   useSafeAreaInsets,
@@ -42,6 +43,11 @@ function Routes({ notice: initial }: { notice?: { message: string } }) {
     [],
   );
   useLifecycle(banner);
+  useEffect(()=>{
+    measure("open");
+    const sub = AppState.addEventListener("change", state=>{if(state==="active") measure("open");});
+    return ()=>sub.remove();
+  },[]);
   useEffect(() => watchCustomerInfo(info => {
     void update(data => cacheEntitlements(data, info, Date.now())).catch(() => {});
   }), []);

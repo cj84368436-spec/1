@@ -33,3 +33,16 @@ test("강도에 따라 첫 대사가 달라진다",()=>{
   const d=data({tasks:[job]});
   expect(new Set([plan(d)?.calm[0],companionPlan(d,"a",NOW,"매운맛")?.calm[0],companionPlan(d,"a",NOW,"다정하게")?.calm[0]]).size).toBe(3);
 });
+
+test("다른 캐릭터, 미완료, 오래된 지각은 일주일 회고에서 제외",()=>{
+  const late = {taskId:"b",characterId:"professor" as const,due:NOW-100,at:NOW-50,
+    completedAt:NOW-1,counted:true,result:"missed" as const};
+  const d=data({tasks:[job],outcomes:[late,{...late,taskId:"c",characterId:"mom"},
+    {...late,taskId:"d",completedAt:undefined},{...late,taskId:"e",due:NOW-9*86400000,completedAt:NOW-8*86400000}]});
+  expect(historyLine(d,job,NOW)).toContain("1개");
+});
+test("다정한 단계에서는 마감 직전에도 매운맛 대사가 나오지 않는다",()=>{
+  const d=data({tasks:[job]});
+  const plan=companionPlan(d,"a",NOW,"다정하게");
+  expect(plan?.last[1]).toContain("괜찮아요");
+});

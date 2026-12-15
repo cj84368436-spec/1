@@ -19,7 +19,15 @@ export const reminders: Record<PresetCharacter, string> = {
 export function historyLine(data: Data, task: Task, now: number) {
   const count = new Set(data.events.filter(e => e.taskId === task.id &&
     e.kind === "postponed" && e.at >= task.createdAt && e.at <= now).map(e => e.actionId)).size;
-  if (!count) return null;
+  if (!count) {
+    const late = new Set(data.outcomes.filter(o=>o.characterId===task.character && o.taskId!==task.id &&
+      o.counted && o.result==="missed" && o.completedAt !== undefined && o.completedAt>o.due &&
+      o.completedAt<=now && o.completedAt>=now-7*86400000).map(o=>o.taskId)).size;
+    if (!late) return null;
+    return characterInfo(data,task.character).tone==="mom" ?
+      "지난 7일에 늦게 끝낸 일이 "+late+"개야. 오늘은 미리 해두자." :
+      "지난 7일 동안 "+late+"개를 늦게 끝냈어요. 이번엔 일찍 시작해 볼까요?";
+  }
   const n = count + "번";
   return {
     mom: "이 일만 " + n + " 미뤘어. 이제 손부터 움직이자.",
@@ -44,7 +52,14 @@ export function companionPlan(data: Data, id: string, now: number, level: Level)
     ? 0 : data.entitlements.proExpiresAt ?? 0;
   const soft = level === "다정하게";
   const spicy = level === "매운맛";
-  const first = soft ? "작게 시작해도 돼요. 2분만 같이 해요."
+  const first = soft ? ({
+    mom:"다 하라는 거 아냐. 딱 2분만 해 보자.",
+    professor:"첫 줄만 써 볼까요? 나머지는 천천히 하죠.",
+    coach:"시작이 반이야. 몸부터 풀자!",
+    boss:"일단 초안부터 같이 볼까요?",
+    roommate:"같이 하자. 나도 지금 시작할게.",
+    ex:"잘하는 거 알아. 일단 시작해 봐.",
+  })[tone]
     : spicy ? linesFor(task.character,"frenzy",tone,now)[0] : memory ?? reminders[tone];
   const lines = (phase: "calm" | "urgent" | "frenzy") => soft
     ? [first, "지금 할 수 있는 한 가지만 골라 봐요.", "잠깐 숨 돌리고 다시 시작해요."]
@@ -53,6 +68,6 @@ export function companionPlan(data: Data, id: string, now: number, level: Level)
   return { id, tone, due: task.due, expires: expires || Number.MAX_SAFE_INTEGER,
     quietStart, quietEnd, pause, level,
     calm: lines("calm"), urgent: lines("urgent"), frenzy: lines("frenzy"),
-    last: [soft ? "10분 안에 마감이에요. 할 수 있는 만큼만 해요." : spicy ? first : "마감까지 10분 이내야. 지금 시작해!", memory ?? reminders[tone]],
+    last: [soft ? "10분 안에 마감이에요. 할 수 있는 만큼만 해요." : spicy ? first : "마감까지 10분 이내야. 지금 시작해!", soft ? "첫 단계만 해도 괜찮아요." : memory ?? reminders[tone]],
     late: [spicy ? "마감 지났어! 지금이라도 끝내자." : "마감은 지났지만 지금도 끝낼 수 있어요.", first] };
 }

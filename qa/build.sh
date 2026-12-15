@@ -2,7 +2,7 @@
 # For disposable CI checkouts only. Never mutate an existing native project.
 set -euo pipefail
 if [[ -e android ]]; then echo 'Use a fresh checkout without android/' >&2; exit 1; fi
-export CI=1 NODE_ENV=production
+export CI=1 NODE_ENV=production EXPO_PUBLIC_QA_METRICS=1
 npx --no-install expo prebuild --platform android --no-install
 mkdir -p android/app/src/androidTest/java/qa
 cp qa/AndroidSmokeTest.kt android/app/src/androidTest/java/qa/

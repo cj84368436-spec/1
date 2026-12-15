@@ -64,3 +64,7 @@ npx expo export --platform android
 - 기존에 생성한 android 폴더가 있다면 수동 변경 사항을 먼저 보관하고 깨끗한 체크아웃에서 prebuild합니다. 최종 병합 매니페스트에 SYSTEM_ALERT_WINDOW 제거 지시가 없는지, CompanionService와 FOREGROUND_SERVICE_SPECIAL_USE가 선언됐는지 확인합니다.
 - Play Console에서 specialUse 사용 목적과 중단 시 영향, 사용자 시작·종료 동작을 담은 실기기 동영상을 준비하고 심사 결과를 확인합니다. 정책 페이지는 스토어와 함께 갱신합니다.
 - 실기기에서 권한 거절·허용 후 재시작, 다른 앱으로 이동, 드래그, × 및 알림 종료, 잠금·해제, 방해금지, 집중 종료, 할 일 완료·삭제, 구독 만료, 최근 앱에서 제거와 절전 모드를 점검합니다. OEM 절전이나 보안 화면에서 표시가 제한될 수 있습니다. 강제 종료 뒤 자동 재시작하지 않습니다.
+
+### Android QA 전용 기록
+
+qa/build.sh에서만 EXPO_PUBLIC_QA_METRICS=1을 지정합니다. 기기 안에 첫 도달 일자만 기록하며 QA funnel 로그에는 단계 이름만 표시합니다. open, onboard, success, preview, offer, checkout, entitled, cancel, failed와 첫 실행 기준 다음 날(d1)·7일 뒤(d7)의 실행을 구분합니다. 결제 권한 획득은 매출 확정이 아닙니다. 제목, 사진, 금액, 사용자 ID를 받지 않고 서버로 전송하지 않습니다. 앱 데이터 초기화 시 삭제합니다. 실제 유료 전환은 스토어 매출과 별도 검증해야 합니다.

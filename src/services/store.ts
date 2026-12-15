@@ -1,3 +1,4 @@
+import { measure } from "../qaMetrics";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import { useSyncExternalStore } from "react";
 import {
@@ -569,6 +570,7 @@ export async function hydrate(): Promise<Recovery> {
       const blank = emptyData();
       await save(blank);
       publish(blank);
+      measure("reset");
       return "reset";
     }
     if (parsed.dropped > 0) {
@@ -593,6 +595,7 @@ export async function hydrate(): Promise<Recovery> {
     const blank = emptyData();
     await save(blank);
     publish(blank);
+    measure("reset");
     return "reset";
   }
   const migrated = migrateV1(v1.data, Date.now());
@@ -610,6 +613,7 @@ export async function reset() {
     const blank = emptyData(Date.now());
     await save(blank);
     publish(blank);
+    measure("reset");
   });
   queue = transaction.catch(() => {});
   return transaction;
@@ -620,6 +624,7 @@ export function update(change: (data: AppDataV2) => AppDataV2) {
     const next = change(current);
     if (next === current) return;
     await AsyncStorage.setItem(key, JSON.stringify(next));
+    if (!current.onboarded && next.onboarded) measure("onboard");
     publish(next);
   });
   queue = transaction.catch(() => {});

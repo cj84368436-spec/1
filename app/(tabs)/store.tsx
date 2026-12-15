@@ -1,3 +1,4 @@
+import { measure } from "../../src/qaMetrics";
 import { useEffect, useState } from "react";
 import { Alert, Linking, Platform, StyleSheet, Text, View } from "react-native";
 import { router, useLocalSearchParams } from "expo-router";
@@ -64,6 +65,7 @@ export default function Store() {
     };
   }, [attempt]);
 
+  useEffect(()=>{measure("offer");},[selectedPack]);
   const productOf = (id: string) => products.find((p) => p.id === id);
   /**
    * 스토어가 실제 가격을 주면 그것을, 못 주면(웹·미연결·미등록) 콘솔 기준 가격을 보여 준다.
@@ -87,8 +89,10 @@ export default function Store() {
     if (busy) return;
     setBusy(true);
     try {
+      measure("checkout");
       const result = await purchase(id);
       if (!result.ok) {
+        measure(result.reason==="cancelled"?"cancel":"failed");
         if (result.reason === "cancelled") return;
         Alert.alert(
           "구매할 수 없어요",
@@ -107,6 +111,7 @@ export default function Store() {
           Date.now(),
         ),
       );
+      measure("entitled");
       Alert.alert("열렸어요", "이제 캐릭터를 고를 수 있어요.");
     } catch {
       failure();
@@ -209,6 +214,7 @@ export default function Store() {
       )}
 
       {!selectedPack && <Text accessibilityRole="header" style={styles.sectionTitle}>캐릭터 단건 팩</Text>}
+      <Label>한 명만 고르면 구독 없이 계속 쓸 수 있어요. Pro에는 네 명이 모두 포함돼요.</Label>
       <Card>
         {(selectedPack ? [selectedPack] : characterPacks).map((pack, index) => {
           const permanent = data.entitlements.packs.includes(pack.character);

@@ -1,3 +1,4 @@
+import { measure } from "../../src/qaMetrics";
 import { useEffect, useRef, useState } from "react";
 import { Alert, Animated, Image, Text, View } from "react-native";
 import { router } from "expo-router";
@@ -97,6 +98,7 @@ export default function ProofScreen() {
       return { ...next, firstRewardSeen: true };
     });
     void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success).catch(() => {});
+    measure("success");
     setReward(at);
     void syncCallSchedule().catch(() => {});
     const saved = snapshot().tasks.find((t) => t.id === id);
@@ -158,6 +160,10 @@ export default function ProofScreen() {
       <Page>
         <Text style={{ color: colors.success, fontSize: 16, fontWeight: "700" }}>{task.title} · 완료</Text>
         <Celebration info={info} at={reward} away={isRunaway(data, task.character)} />
+        <Card tone={colors.primaryTint}>
+          <Text style={{color:colors.text,fontWeight:"800",fontSize:18}}>오늘 {data.tasks.filter(t=>t.completion && new Date(t.completion.at).toDateString()===new Date(reward).toDateString()).length}개 완료</Text>
+          <Label>{reward > task.due ? "늦어도 끝까지 해냈어요. 이 일의 잔소리는 여기까지!" : "마감 전에 끝냈어요. 이 일의 잔소리는 여기까지!"}</Label>
+        </Card>
         <Button title="오늘 해낸 일 보기" onPress={() => router.replace("/today")} />
       </Page>
     );

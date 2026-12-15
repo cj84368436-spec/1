@@ -1,6 +1,8 @@
 package app.deadline.guide.widget
 
 import android.app.*
+import android.media.AudioManager
+import android.speech.tts.TextToSpeech
 import android.animation.ValueAnimator
 import android.content.*
 import android.content.pm.ServiceInfo
@@ -71,6 +73,78 @@ class CompanionService : Service() {
   private var hideAt = 0L
   private var index = 0
   private var lastPhase = ""
+  private var restUntil = 0L
+  private var speech: TextToSpeech? = null
+  private var speechReady = false
+  private var generation = 0
+  private var nextStep = 0L
+
+  private fun releaseVoice() {
+    generation++
+    speechReady = false
+    runCatching { speech?.stop(); speech?.shutdown() }
+    speech = null
+  }
+
+  private fun prepareVoice() {
+    releaseVoice()
+    if (JSONObject(payload ?: return).optBoolean("voice")) {
+      val session = generation
+      speech = runCatching {
+        TextToSpeech(this) { status ->
+          main.post {
+            if (session == generation && status == TextToSpeech.SUCCESS) {
+              val engine = speech ?: return@post
+              speechReady = runCatching {
+                val local = engine.voices.firstOrNull {
+                  it.locale.language == "ko" && !it.isNetworkConnectionRequired &&
+                    !it.features.contains(TextToSpeech.Engine.KEY_FEATURE_NOT_INSTALLED)
+                }
+                local != null && engine.setVoice(local) == TextToSpeech.SUCCESS
+              }.getOrDefault(false)
+              if (speechReady && ::bubble.isInitialized && panel.parent != null &&
+                bubble.visibility == View.VISIBLE && System.currentTimeMillis() < hideAt) {
+                payload?.let { data ->
+                  if (!getSystemService(KeyguardManager::class.java)!!.isKeyguardLocked &&
+                      getSystemService(PowerManager::class.java)!!.isInteractive) announce(JSONObject(data))
+                }
+              }
+            }
+          }
+        }
+      }.getOrNull()
+    }
+  }
+
+  // Speak only preset lines. No playback on silent, DND, calls or active media.
+  private fun announce(data: JSONObject) {
+    if (!speechReady || !data.optBoolean("voice")) return
+    runCatching {
+      val audio = getSystemService(AudioManager::class.java) ?: return
+      if (audio.ringerMode != AudioManager.RINGER_MODE_NORMAL || audio.mode != AudioManager.MODE_NORMAL ||
+          audio.isMusicActive || getSystemService(NotificationManager::class.java)?.currentInterruptionFilter !=
+          NotificationManager.INTERRUPTION_FILTER_ALL) return
+      val tone = data.getString("tone")
+      speech?.setPitch(when (tone) {
+        "mom" -> 1.12f; "boss" -> 0.88f; "professor" -> 0.94f; "roommate" -> 1.18f; else -> 1f
+      })
+      speech?.setSpeechRate(when (tone) {
+        "coach" -> 1.17f; "professor" -> 0.92f; "ex" -> 1.06f; else -> 1f
+      })
+      speech?.speak(bubble.text, TextToSpeech.QUEUE_FLUSH, null, "companion")
+    }
+  }
+
+  private fun step(urgent: Boolean) {
+    if (!ValueAnimator.areAnimatorsEnabled()) return
+    // Peek from the near edge, keeping the close target and window fixed.
+    val tilt = if (params.x < resources.displayMetrics.widthPixels / 2) 1f else -1f
+    val pace = if (urgent) 165L else 300L
+    figure.animate().rotation(tilt * 7).translationX(tilt * dp(10))
+      .translationY(-dp(if (urgent) 9 else 5).toFloat()).setDuration(pace).withEndAction {
+        figure.animate().rotation(0f).translationX(0f).translationY(0f).setDuration(pace).start()
+      }.start()
+  }
   private fun dp(v: Int) = (v * resources.displayMetrics.density).roundToInt()
   private fun close() {
     activeId = null
@@ -80,7 +154,12 @@ class CompanionService : Service() {
     stopSelf()
   }
   private fun detach() {
-    if (::panel.isInitialized && panel.parent != null) runCatching { wm.removeViewImmediate(panel) }
+    if (::panel.isInitialized && panel.parent != null) {
+      runCatching { speech?.stop() }
+      figure.animate().cancel()
+      dragging = false
+      runCatching { wm.removeViewImmediate(panel) }
+    }
   }
   override fun onBind(intent: Intent?) = null
   override fun onDestroy() {
@@ -88,6 +167,7 @@ class CompanionService : Service() {
     detach()
     activeId = null
     payload = null
+    releaseVoice()
     super.onDestroy()
   }
   override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
@@ -109,7 +189,11 @@ class CompanionService : Service() {
       else startForeground(4201, note)
       if (!::panel.isInitialized) buildPanel()
       main.removeCallbacksAndMessages(null)
-      nextSpeech = 0
+      prepareVoice()
+      index = 0
+      restUntil = 0L
+      lastPhase = ""
+      nextSpeech = 0L
       main.post(tick)
     } catch (_: Exception) { close() }
     return START_NOT_STICKY
@@ -122,10 +206,20 @@ class CompanionService : Service() {
       maxWidth = dp(200); setPadding(dp(12), dp(8), dp(12), dp(8))
       background = GradientDrawable().apply { setColor(Color.WHITE); cornerRadius = dp(16).toFloat() }
       visibility = View.GONE
-      setOnClickListener { visibility = View.GONE }
+      setOnClickListener {
+        runCatching { speech?.stop() }
+        visibility = View.GONE
+      }
+      setOnLongClickListener {
+        restUntil = SystemClock.elapsedRealtime() + 600000
+        nextSpeech = 0
+        detach()
+        Toast.makeText(this@CompanionService,"10분 뒤에 다시 올게요.",Toast.LENGTH_SHORT).show()
+        true
+      }
     }
     panel.addView(bubble)
-    val row = LinearLayout(this)
+    val row = LinearLayout(this).apply { clipChildren = false }
     panel.addView(row)
     figure = ImageView(this).apply {
       contentDescription = "할 일 열기 · 끌어서 이동"
@@ -159,7 +253,12 @@ class CompanionService : Service() {
           }
         }
         MotionEvent.ACTION_UP -> {
-          if (!dragging) view.performClick()
+          if (!dragging) view.performClick() else {
+            bubble.text = "여기서 기다릴게요."
+            bubble.visibility = View.VISIBLE
+            hideAt = System.currentTimeMillis() + 2400
+            step(false)
+          }
           dragging = false
         }
         MotionEvent.ACTION_CANCEL -> dragging = false
@@ -184,7 +283,7 @@ class CompanionService : Service() {
         val minute = Calendar.getInstance().run { get(Calendar.HOUR_OF_DAY)*60 + get(Calendar.MINUTE) }
         val start = data.getInt("quietStart"); val end = data.getInt("quietEnd")
         val quiet = if (start <= end) minute in start until end else minute >= start || minute < end
-        if (quiet || now < data.getLong("pause") || getSystemService(KeyguardManager::class.java)!!.isKeyguardLocked ||
+        if (quiet || SystemClock.elapsedRealtime() < restUntil || now < data.getLong("pause") || getSystemService(KeyguardManager::class.java)!!.isKeyguardLocked ||
             !getSystemService(PowerManager::class.java)!!.isInteractive) {
           detach()
         } else if (!dragging) {
@@ -196,7 +295,11 @@ class CompanionService : Service() {
             left <= 86400000 -> "urgent"
             else -> "calm"
           }
-          val art = data.getString("tone") + "_" + (if (left <= 3600000) "frenzy" else phase)
+          val art = data.getString("tone") + "_" + when {
+            data.getString("level") == "다정하게" -> "calm"
+            left <= 3600000 || data.getString("level") == "매운맛" -> "frenzy"
+            else -> phase
+          }
           if (art != lastArt) {
             figure.setImageBitmap(assets.open("$art.png").use { BitmapFactory.decodeStream(it) })
             lastArt = art
@@ -214,12 +317,14 @@ class CompanionService : Service() {
               else -> 300000L
             }
             lastPhase = phase
-            if (ValueAnimator.areAnimatorsEnabled()) {
-              figure.animate().translationY(-dp(6).toFloat()).setDuration(200).withEndAction {
-                figure.animate().translationY(0f).setDuration(220).start()
-              }.start()
-            }
+            announce(data)
+            nextStep = 0L
           } else if (now >= hideAt) bubble.visibility = View.GONE
+          if (now >= nextStep) {
+            val urgent = phase == "frenzy" || phase == "last"
+            step(urgent)
+            nextStep = now + if (urgent) 8000 else 16000
+          }
           place()
         }
         main.postDelayed(this, 2000)
