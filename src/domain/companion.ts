@@ -1,3 +1,4 @@
+import { cues, delays, emotionAt, emotions, yesterdayLines } from "./reaction";
 import { delayLine, topicLine } from "../content/delays";
 import { characterInfo } from "../content/characters";
 import { linesFor } from "../content/select";
@@ -17,15 +18,11 @@ export const reminders: Record<PresetCharacter, string> = {
   ex: "시작한다는 말, 꽤 익숙한데?",
 };
 
-function delayCount(data: Data, task: Task, now: number) {
-  return new Set(data.events.filter(e => e.taskId === task.id &&
-    (e.kind === "postponed" || e.kind === "loan_taken") && e.at >= task.createdAt && e.at <= now).map(e => e.actionId)).size;
-}
-
 // Only on the in-app stage and simulated call. Never use task topics in overlay or speech.
 export function inAppLine(data: Data, task: Task, now: number) {
-  const count = delayCount(data, task, now);
+  const { count, yesterday } = delays(data, task, now);
   const tone = characterInfo(data, task.character).tone;
+  if (yesterday) return yesterdayLines[tone];
   if (count >= 2 && count % 3 === 2) {
     const joke = topicLine(task.title, tone);
     if (joke) return joke;
@@ -34,7 +31,7 @@ export function inAppLine(data: Data, task: Task, now: number) {
 }
 
 export function historyLine(data: Data, task: Task, now: number) {
-  return fromHistory(data, task, now, delayCount(data, task, now));
+  return fromHistory(data, task, now, delays(data, task, now).count);
 }
 
 function fromHistory(data: Data, task: Task, now: number, count: number) {
@@ -55,8 +52,8 @@ export function companionPlan(data: Data, id: string, now: number, level: Level)
   const task = data.tasks.find(t => t.id === id);
   if (!task || !automaticCallsEnabled(data, task) || needsReassign(data, task, now)) return null;
   const { tone } = characterInfo(data, task.character);
-  const count = delayCount(data, task, now);
-  const memory = count && level === "현실적으로"
+  const { count, yesterday } = delays(data, task, now);
+  const memory = yesterday && level === "매운맛" ? yesterdayLines[tone] : count && level === "현실적으로"
     ? count + "번 미뤘어요. 이번엔 지금 시작해 볼까요?"
     : fromHistory(data, task, now, count);
   const pause = Math.max(task.deferredUntil ?? 0, task.snooze?.at ?? 0,
@@ -79,9 +76,16 @@ export function companionPlan(data: Data, id: string, now: number, level: Level)
     ? [first, "지금 할 수 있는 한 가지만 골라 봐요.", "잠깐 숨 돌리고 다시 시작해요."]
     : [...new Set([first, reminders[tone], ...linesFor(task.character,
         level === "매운맛" ? "frenzy" : phase, tone, now)])];
-  return { id, tone, due: task.due, expires: expires || Number.MAX_SAFE_INTEGER,
+  return { id, tone, cue: cues(task, count), due: task.due, expires: expires || Number.MAX_SAFE_INTEGER,
     quietStart, quietEnd, pause, level,
     calm: lines("calm"), urgent: lines("urgent"), frenzy: lines("frenzy"),
     last: [soft ? "10분 안에 마감이에요. 할 수 있는 만큼만 해요." : spicy ? first : "마감까지 10분 이내야. 지금 시작해!", soft ? "첫 단계만 해도 괜찮아요." : reminders[tone]],
     late: [spicy ? "마감 지났어! 지금이라도 끝내자." : "마감은 지났지만 지금도 끝낼 수 있어요.", first] };
+}
+
+export function overlayFace(plan: NonNullable<ReturnType<typeof companionPlan>>, now: number) {
+  if (plan.level === "다정하게") return "calm";
+  const mood = emotionAt(plan.cue, now);
+  if (plan.level === "매운맛" && mood !== "sulking") return "frenzy";
+  return emotions[mood].face;
 }

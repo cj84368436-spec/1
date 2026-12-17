@@ -73,6 +73,8 @@ class CompanionService : Service() {
   private var hideAt = 0L
   private var index = 0
   private var lastPhase = ""
+  private var lastCue = ""
+  private var sulking = false
   private var restUntil = 0L
   private var speech: TextToSpeech? = null
   private var speechReady = false
@@ -139,10 +141,23 @@ class CompanionService : Service() {
     if (!ValueAnimator.areAnimatorsEnabled()) return
     // Peek from the near edge, keeping the close target and window fixed.
     val tilt = if (params.x < resources.displayMetrics.widthPixels / 2) 1f else -1f
-    val pace = if (urgent) 165L else 300L
-    figure.animate().rotation(tilt * 7).translationX(tilt * dp(10))
-      .translationY(-dp(if (urgent) 9 else 5).toFloat()).setDuration(pace).withEndAction {
-        figure.animate().rotation(0f).translationX(0f).translationY(0f).setDuration(pace).start()
+    val pace = if (sulking) 420L else if (urgent) 165L else 300L
+    if (sulking) {
+      figure.animate().rotation(-tilt * 10).translationY(dp(4).toFloat()).setDuration(pace)
+        .withEndAction { figure.animate().rotation(0f).translationY(0f).setDuration(600L).start() }.start()
+      return
+    }
+    // Take two small steps inside the avatar area without moving the close button.
+    val rise = -dp(if (urgent) 9 else 5).toFloat()
+    figure.animate().rotation(tilt * 6).translationX(tilt * dp(5))
+      .translationY(rise).setDuration(pace).withEndAction {
+        figure.animate().rotation(0f).translationX(tilt * dp(9)).translationY(0f)
+          .setDuration(pace).withEndAction {
+            figure.animate().rotation(-tilt * 6).translationX(tilt * dp(5)).translationY(rise)
+              .setDuration(pace).withEndAction {
+                figure.animate().rotation(0f).translationX(0f).translationY(0f).setDuration(pace).start()
+              }.start()
+          }.start()
       }.start()
   }
   private fun dp(v: Int) = (v * resources.displayMetrics.density).roundToInt()
@@ -157,6 +172,11 @@ class CompanionService : Service() {
     if (::panel.isInitialized && panel.parent != null) {
       runCatching { speech?.stop() }
       figure.animate().cancel()
+      figure.scaleX = 1f
+      figure.scaleY = 1f
+      figure.rotation = 0f
+      figure.translationX = 0f
+      figure.translationY = 0f
       dragging = false
       runCatching { wm.removeViewImmediate(panel) }
     }
@@ -243,6 +263,13 @@ class CompanionService : Service() {
       val dx = event.rawX - downX; val dy = event.rawY - downY
       when (event.actionMasked) {
         MotionEvent.ACTION_DOWN -> {
+          figure.animate().cancel()
+          figure.rotation = 0f
+          figure.translationX = 0f
+          figure.translationY = 0f
+          if (ValueAnimator.areAnimatorsEnabled()) {
+            figure.animate().scaleX(0.91f).scaleY(0.91f).setDuration(90L).start()
+          }
           downX = event.rawX; downY = event.rawY; x = params.x; y = params.y; dragging = false
         }
         MotionEvent.ACTION_MOVE -> {
@@ -253,15 +280,28 @@ class CompanionService : Service() {
           }
         }
         MotionEvent.ACTION_UP -> {
+          figure.animate().scaleX(1f).scaleY(1f).setDuration(140L).start()
           if (!dragging) view.performClick() else {
-            bubble.text = "여기서 기다릴게요."
+            val data = payload?.let { JSONObject(it) }
+            bubble.text = if (data?.optString("level") == "다정하게") "여기서 기다릴게요."
+              else when (data?.optString("tone")) {
+                "mom" -> "엄마 옮겨도 할 일은 그대로야."
+                "professor" -> "자리 이동은 진도에 안 들어갑니다."
+                "boss" -> "제 자리만 바뀌고 담당자는 그대로예요."
+                "coach" -> "회원님, 이번엔 제가 움직였네요!"
+                "roommate" -> "이사 비용은 네가 내라."
+                else -> "밀어내는 건 여전히 잘하네."
+              }
             bubble.visibility = View.VISIBLE
             hideAt = System.currentTimeMillis() + 2400
             step(false)
           }
           dragging = false
         }
-        MotionEvent.ACTION_CANCEL -> dragging = false
+        MotionEvent.ACTION_CANCEL -> {
+          dragging = false
+          figure.animate().scaleX(1f).scaleY(1f).setDuration(140L).start()
+        }
       }
       true
     }
@@ -295,10 +335,22 @@ class CompanionService : Service() {
             left <= 86400000 -> "urgent"
             else -> "calm"
           }
+          val cue = data.getJSONObject("cue")
+          val initial = cue.getString("initial")
+          val gentle = data.getString("level") == "다정하게"
+          val finalStretch = now >= cue.getLong("finalAt")
+          sulking = !gentle && !finalStretch && initial == "sulking"
           val art = data.getString("tone") + "_" + when {
-            data.getString("level") == "다정하게" -> "calm"
-            left <= 3600000 || data.getString("level") == "매운맛" -> "frenzy"
-            else -> phase
+            gentle || sulking -> "calm"
+            finalStretch || data.getString("level") == "매운맛" ||
+              initial == "angry" || initial == "boiling" -> "frenzy"
+            initial == "impatient" || now >= cue.getLong("hurryAt") -> "urgent"
+            else -> "calm"
+          }
+          if (initial != lastCue) {
+            lastCue = initial
+            index = 0
+            nextSpeech = 0L
           }
           if (art != lastArt) {
             figure.setImageBitmap(assets.open("$art.png").use { BitmapFactory.decodeStream(it) })
@@ -321,7 +373,7 @@ class CompanionService : Service() {
             nextStep = 0L
           } else if (now >= hideAt) bubble.visibility = View.GONE
           if (now >= nextStep) {
-            val urgent = phase == "frenzy" || phase == "last"
+            val urgent = art.endsWith("_frenzy")
             step(urgent)
             nextStep = now + if (urgent) 8000 else 16000
           }

@@ -4,7 +4,7 @@ import { router, useLocalSearchParams } from "expo-router";
 import { Button, Card, colors, Label, Page, Title, goBack, useClock } from "../src/features/ui";
 import { CharacterAvatar } from "../src/features/CharacterAvatar";
 import { characterInfo } from "../src/content/characters";
-import { companionPlan, levels, reminders } from "../src/domain/companion";
+import { companionPlan, overlayFace, levels, reminders } from "../src/domain/companion";
 import { paidCharacters, ownsCharacter } from "../src/domain/entitlements";
 import { quietAt } from "../src/domain/callPolicy";
 import { stage } from "../src/domain/rules";
@@ -33,7 +33,7 @@ export default function Companion() {
       <Card tone={colors.primaryTint}>
         <Text style={{fontSize:18, fontWeight:"800",color:colors.text}}>{task.title}</Text>
         <View style={{flexDirection:"row",alignItems:"center"}}>
-          <CharacterAvatar info={characterInfo(data,task.character)} stage={level==="다정하게"?"calm":level==="매운맛"?"frenzy":stage(task.due,now)} size={96}/>
+          <CharacterAvatar info={characterInfo(data,task.character)} stage={overlayFace(plan, now)} size={96}/>
           <Text style={{flex:1,backgroundColor:colors.surface,color:colors.text,padding:16,borderRadius:20,fontSize:16,lineHeight:23}}>
             {plan[task.due <= now ? "late" : task.due-now <= 600000 ? "last" : stage(task.due,now)][0]}
           </Text>

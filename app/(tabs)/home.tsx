@@ -1,3 +1,4 @@
+import { comeback, cues, delays, emotionAt, emotions } from "../../src/domain/reaction";
 import { inAppLine } from "../../src/domain/companion";
 import { floatingId } from "../../src/services/companion";
 import { useMemo, useState } from "react";
@@ -16,7 +17,7 @@ import { router } from "expo-router";
 import Ionicons from "@expo/vector-icons/Ionicons";
 import { File } from "expo-file-system";
 import { useData, update } from "../../src/services/store";
-import { remove, stage, uncomplete } from "../../src/domain/rules";
+import { remove, uncomplete } from "../../src/domain/rules";
 import { characterInfo } from "../../src/content/characters";
 import { josa, withJosa } from "../../src/content/josa";
 import { line, linesFor } from "../../src/content/select";
@@ -43,7 +44,6 @@ import {
 } from "../../src/features/ui";
 import { numericFont } from "../../src/features/theme";
 
-const moods = { calm: "여유롭게 대기 중", urgent: "조급해지는 중", frenzy: "광기 모드" };
 
 function remainingTime(due: number, now: number) {
   const minutes = Math.ceil(Math.abs(due - now) / 60000);
@@ -95,19 +95,23 @@ export default function Home() {
   const roamId =
     roamTask?.character ??
     first?.character ??
+    latestDone?.character ??
     runaways[0]?.characterId ??
     data.tasks[0]?.character ??
     "mom";
   const roam = characterInfo(data, roamId);
   const roamRunaway = isRunaway(data, roamId);
-  const roamStage = roamTask ? stage(roamTask.due, now) : "calm";
+  const emotion = roamTask ? emotionAt(cues(roamTask, delays(data, roamTask, now).count), now)
+    : latestDone ? "proud" : "ready";
+  const roamStage = emotions[emotion].face;
   // 할 일이 없을 때: 오늘 끝낸 게 있으면 칭찬을, 아무것도 없으면 등록을 권한다.
   const voice = !roamTask && latestDone ? latestDone.character : roamId;
   const tone = characterInfo(data, voice).tone;
   const kind = roamTask ? roamStage : latestDone ? "praise" : undefined;
   // 대사 풀은 시간대가 바뀔 때만 다시 고른다.
   const hour = Math.floor(now / 3600000);
-  const memory = roamTask && inAppLine(data, roamTask, now);
+  const memory = roamTask ? inAppLine(data, roamTask, now)
+    : latestDone && delays(data, latestDone, latestDone.completion!.at).count ? comeback[tone] : null;
   const roamRoasts = useMemo(() => {
     const at = hour * 3600000;
     const pool = kind ? linesFor(voice, kind, tone, at) : idleLinesFor(at);
@@ -243,7 +247,7 @@ export default function Home() {
       </View>
 
       <View style={styles.hero}>
-        <WalkingCharacterStage info={roam} stage={roamStage}
+        <WalkingCharacterStage info={roam} stage={roamStage} emotion={emotion}
           mode={roamRunaway ? "runaway" : roamTask ? "walk" : "idle"} roasts={roamRoasts} />
         {first ? (
           <View style={styles.note}>
@@ -251,7 +255,7 @@ export default function Home() {
               <View style={styles.speaker}>
                 <View style={[styles.dot, (firstRunaway || roamStage === "frenzy") && styles.urgentDot]} />
                 <Text style={styles.speakerText}>
-                  {roam.name} · {firstRunaway ? "자리 비움" : moods[roamStage]}
+                  {roam.name} · {firstRunaway ? "자리 비움" : emotions[emotion].label}
                 </Text>
               </View>
               <Pressable accessibilityRole="button" accessibilityLabel={first.title + " 더보기"}

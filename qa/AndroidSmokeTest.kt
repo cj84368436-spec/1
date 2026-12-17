@@ -83,6 +83,10 @@ class AndroidSmokeTest {
         SystemClock.sleep(2000)
         see("끌어서 이동")
         capture("launcher-overlay")
+        val center = see("끌어서 이동").visibleCenter
+        check(device.swipe(center.x, center.y, device.displayWidth / 2, device.displayHeight / 2, 24))
+        check(device.wait(Until.hasObject(By.textContains("엄마 옮겨도")), 2200)) { "No drag response" }
+        capture("launcher-dragged")
         tap(close)
         check(device.wait(Until.gone(By.desc(close)), 5000)) { "Overlay failed to close" }
         check(!device.hasObject(By.descContains("끌어서 이동")))
