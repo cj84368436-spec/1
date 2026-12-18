@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import {
-  AccessibilityInfo, Animated, AppState, Pressable, ScrollView, StyleSheet, Text, View,
+  AccessibilityInfo, Animated, AppState, Platform, Pressable, ScrollView, StyleSheet, Text, View,
 } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import Ionicons from "@expo/vector-icons/Ionicons";
@@ -17,6 +17,7 @@ import { useClock } from "./ui";
 interface CallProps {
   info: CharacterInfo;
   title: string;
+  roast?: string | null;
   due: number;
   startTitle: string;
   onStart: () => void;
@@ -25,6 +26,34 @@ interface CallProps {
   onSnooze?: () => void;
   busy?: boolean;
   demo?: boolean;
+}
+
+function startRing() {
+  const sound = require("../../assets/ring.wav");
+  if (Platform.OS === "web") {
+    // Expo's web player drops the play() promise. Answering during load aborts it.
+    const { Asset } = require("expo-asset") as typeof import("expo-asset");
+    const ring = new Audio(Asset.fromModule(sound).uri);
+    ring.loop = true;
+    void ring.play().catch(error => {
+      if (error.name !== "AbortError" && error.name !== "NotAllowedError") {
+        console.warn("벨소리를 재생할 수 없어요.", error);
+      }
+    });
+    return () => ring.pause();
+  }
+  const player = createAudioPlayer(sound);
+  let live = true;
+  void setAudioModeAsync({ playsInSilentMode: true }).then(() => {
+    if (live) {
+      player.loop = true;
+      player.play();
+    }
+  }).catch(() => {});
+  return () => {
+    live = false;
+    player.remove();
+  };
 }
 
 const openings: Record<CharacterInfo["tone"], (title: string) => string> = {
@@ -57,7 +86,7 @@ function RingControl({ answer = false, label, disabled, onPress }: {
 }
 
 export function IncomingCall({
-  info, title, due, startTitle, onStart, onClose, onDecline, onSnooze, busy, demo,
+  info, title, roast, due, startTitle, onStart, onClose, onDecline, onSnooze, busy, demo,
 }: CallProps) {
   const now = useClock();
   const focused = useIsFocused();
@@ -67,7 +96,7 @@ export function IncomingCall({
   const [pulse] = useState(() => new Animated.Value(0));
   const [seed] = useState(Date.now);
   const [visible, setVisible] = useState(0);
-  const speech = openings[info.tone](title) + " " + line(info.tone, "frenzy", seed);
+  const speech = roast ?? openings[info.tone](title) + " " + line(info.tone, "frenzy", seed);
   const seconds = Math.max(0, Math.ceil((due - now) / 1000));
 
   useEffect(() => {
@@ -105,21 +134,15 @@ export function IncomingCall({
 
   useEffect(() => {
     if (answered || !focused || !active) return;
-    const player = createAudioPlayer(require("../../assets/ring.wav"));
-    let live = true;
-    void setAudioModeAsync({ playsInSilentMode: true }).then(() => {
-      if (live) {
-        player.loop = true;
-        player.play();
-      }
-    }).catch(() => {});
+    // A direct web link has no interaction authorizing autoplay or vibration.
+    if (Platform.OS === "web" && !navigator.userActivation?.hasBeenActive) return;
+    const stopRing = startRing();
     const buzz = () => void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Warning).catch(() => {});
     buzz();
     const timer = setInterval(buzz, 1900);
     return () => {
-      live = false;
       clearInterval(timer);
-      player.remove();
+      stopRing();
     };
   }, [answered, focused, active]);
 
@@ -130,7 +153,7 @@ export function IncomingCall({
       count++;
       setVisible(count);
       if (count >= speech.length) clearInterval(timer);
-    }, 45);
+    }, 34);
     return () => clearInterval(timer);
   }, [answered, speech, reduceMotion]);
 
@@ -157,7 +180,7 @@ export function IncomingCall({
                 />
               )}
               <View style={styles.portrait}>
-                <CharacterAvatar info={info} stage="frenzy" size={168} />
+                <CharacterAvatar info={info} stage={answered ? "urgent" : "frenzy"} size={184} />
               </View>
             </View>
             <Text accessibilityRole="header" style={styles.name}>{info.name}</Text>
@@ -222,9 +245,9 @@ const styles = StyleSheet.create({
   statusDot: { width: 7, height: 7, borderRadius: 4, backgroundColor: colors.primary },
   statusText: { fontSize: 14, fontWeight: "600", color: "#CBD5E1" },
   details: { flexGrow: 1, width: "100%", alignItems: "center", justifyContent: "center", paddingVertical: 28 },
-  portraitArea: { width: 202, height: 202, alignItems: "center", justifyContent: "center", marginBottom: 16 },
-  portrait: { width: 168, height: 168, borderRadius: 84, overflow: "hidden", backgroundColor: "#263751" },
-  halo: { position: "absolute", width: 186, height: 186, borderRadius: 93, borderWidth: 1, borderColor: "#48628B", backgroundColor: darkScreen.panel },
+  portraitArea: { width: 224, height: 224, alignItems: "center", justifyContent: "center", marginBottom: 16 },
+  portrait: { width: 184, height: 184, borderRadius: 92, overflow: "hidden", backgroundColor: "#FFE8A0" },
+  halo: { position: "absolute", width: 202, height: 202, borderRadius: 101, borderWidth: 1, borderColor: "#A998FF", backgroundColor: darkScreen.panel },
   name: { color: darkScreen.text, fontSize: 36, fontWeight: "800", textAlign: "center", letterSpacing: -1 },
   title: { color: darkScreen.secondaryText, fontSize: 19, fontWeight: "600", textAlign: "center", marginTop: 12 },
   clock: { ...numericFont, color: colors.primaryTint, fontSize: 15, fontWeight: "600", fontVariant: ["tabular-nums"], textAlign: "center", marginTop: 6 },

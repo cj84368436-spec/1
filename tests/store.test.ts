@@ -314,3 +314,19 @@ test("앱 이름이 '마감지도'이던 시절 키(deadline-guide:v1)도 v2로 
   await expect(store.hydrate()).resolves.toBe("migrated");
   expect(store.snapshot().tasks.map((t) => t.id)).toEqual(["t1", "t2"]);
 });
+
+test.each([BACKUP, KEY])("초기화 중 %s 쓰기가 실패하면 원본과 화면을 유지한다", async (broken) => {
+  const { storage, store } = fresh();
+  const original = JSON.stringify({ ...emptyData(), onboarded: true });
+  storage.__store[KEY] = original;
+  await store.hydrate();
+  const previous = store.snapshot();
+  const write = storage.setItem;
+  storage.setItem = async (k, v) => {
+    if (k === broken) throw Error("full");
+    await write(k, v);
+  };
+  await expect(store.reset()).rejects.toThrow();
+  expect(storage.__store[KEY]).toBe(original);
+  expect(store.snapshot()).toBe(previous);
+});

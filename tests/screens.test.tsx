@@ -227,7 +227,7 @@ test.each([
   fireEvent.press(screen.getByText("30분 뒤"));
   fireEvent.press(screen.getByRole("button", { name: label }));
   fireEvent.press(screen.getByRole("button", { name: "지도교수님" }));
-  expect(screen.getByText("“오늘 한 문장만 제출해 보죠.”")).toBeTruthy();
+  expect(screen.getByText("“혹시 이 과목 청강하십니까?”")).toBeTruthy();
   await act(async () => { fireEvent.press(screen.getByText("등록하기")); });
   expect(mockData.tasks.at(-1)).toMatchObject({ character: "professor", due });
 });
@@ -297,6 +297,8 @@ test("첫 실제 완료는 결제를 띄우지 않고 오늘 해낸 일로 연�
   await act(async () => { fireEvent.press(screen.getByText("집중 완주로 인증")); });
   act(() => jest.advanceTimersByTime(2000));
   expect(screen.queryByText("스토어 보기")).toBeNull();
+  fireEvent.press(screen.getByLabelText("헬스장 관장님 칭찬 미리보기"));
+  expect(router.push).toHaveBeenCalledWith({ pathname: "/characters/sample", params: { character: "coach", scene: "praise" } });
   fireEvent.press(screen.getByText("오늘 해낸 일 보기"));
   expect(router.replace).toHaveBeenCalledWith("/today");
   expect(mockData.tasks[0].completion?.proof).toEqual({ kind: "focus", sessionId: "quick" });

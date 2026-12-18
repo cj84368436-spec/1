@@ -19,7 +19,7 @@ const fs = require("fs");
 const path = require("path");
 
 /** 동적 파라미터가 없는 화면들. 목록에 없는 주소는 404.html 셸이 받는다. */
-const staticRoutes = ["home", "report", "store", "settings", "onboarding", "today", "tasks/new"];
+const staticRoutes = ["home", "report", "store", "settings", "onboarding", "call", "companion", "trial", "today", "tasks/new"];
 
 const dist = path.resolve(process.argv[2] || path.join(__dirname, "..", "dist"));
 const indexPath = path.join(dist, "index.html");

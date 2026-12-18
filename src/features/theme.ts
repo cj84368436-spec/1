@@ -1,27 +1,27 @@
 import { Platform } from "react-native";
 
 export const colors = {
-  background: "#FAF6EE",
+  background: "#F6F6FC",
   surface: "#FFFFFF",
-  border: "#E8DDD0",
-  primary: "#E56945",
+  border: "#E3E3F0",
+  primary: "#5640D9",
   danger: "#CE4545",
   success: "#2D8A56",
-  text: "#352D29",
-  muted: "#7A6D65",
-  primaryTint: "#EFE5D5",
-  onPrimary: "#2B211B",
-  accentInk: "#A43E24",
+  text: "#201D38",
+  muted: "#64617A",
+  primaryTint: "#EAE6FF",
+  onPrimary: "#FFFFFF",
+  accentInk: "#5036BC",
   dangerTint: "#FAE7E3",
   successTint: "#E6F2E7",
 } as const;
 
 export const darkScreen = {
-  background: "#0F172A",
-  panel: "#1E293B",
+  background: "#171331",
+  panel: "#302A56",
   text: "#F8FAFC",
   secondaryText: "#E2E8F0",
-  border: "#334155",
+  border: "#51487A",
 } as const;
 
 /** 웹은 글꼴을 지정하지 않으면 숫자만 명조(Times New Roman)로 떨어진다. */

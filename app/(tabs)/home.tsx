@@ -1,4 +1,7 @@
-import { useState } from "react";
+import { comeback, cues, delays, emotionAt, emotions } from "../../src/domain/reaction";
+import { inAppLine } from "../../src/domain/companion";
+import { floatingId } from "../../src/services/companion";
+import { useMemo, useState } from "react";
 import {
   Alert,
   Image,
@@ -14,7 +17,7 @@ import { router } from "expo-router";
 import Ionicons from "@expo/vector-icons/Ionicons";
 import { File } from "expo-file-system";
 import { useData, update } from "../../src/services/store";
-import { remove, stage, uncomplete } from "../../src/domain/rules";
+import { remove, uncomplete } from "../../src/domain/rules";
 import { characterInfo } from "../../src/content/characters";
 import { josa, withJosa } from "../../src/content/josa";
 import { line, linesFor } from "../../src/content/select";
@@ -41,7 +44,6 @@ import {
 } from "../../src/features/ui";
 import { numericFont } from "../../src/features/theme";
 
-const moods = { calm: "여유롭게 대기 중", urgent: "조급해지는 중", frenzy: "광기 모드" };
 
 function remainingTime(due: number, now: number) {
   const minutes = Math.ceil(Math.abs(due - now) / 60000);
@@ -93,18 +95,28 @@ export default function Home() {
   const roamId =
     roamTask?.character ??
     first?.character ??
+    latestDone?.character ??
     runaways[0]?.characterId ??
     data.tasks[0]?.character ??
     "mom";
   const roam = characterInfo(data, roamId);
   const roamRunaway = isRunaway(data, roamId);
-  const roamStage = roamTask ? stage(roamTask.due, now) : "calm";
+  const emotion = roamTask ? emotionAt(cues(roamTask, delays(data, roamTask, now).count), now)
+    : latestDone ? "proud" : "ready";
+  const roamStage = emotions[emotion].face;
   // 할 일이 없을 때: 오늘 끝낸 게 있으면 칭찬을, 아무것도 없으면 등록을 권한다.
-  const roamRoasts = roamTask
-    ? linesFor(roamId, roamStage, roam.tone, now)
-    : latestDone
-      ? linesFor(latestDone.character, "praise", characterInfo(data, latestDone.character).tone, now)
-      : idleLinesFor(now);
+  const voice = !roamTask && latestDone ? latestDone.character : roamId;
+  const tone = characterInfo(data, voice).tone;
+  const kind = roamTask ? roamStage : latestDone ? "praise" : undefined;
+  // 대사 풀은 시간대가 바뀔 때만 다시 고른다.
+  const hour = Math.floor(now / 3600000);
+  const memory = roamTask ? inAppLine(data, roamTask, now)
+    : latestDone && delays(data, latestDone, latestDone.completion!.at).count ? comeback[tone] : null;
+  const roamRoasts = useMemo(() => {
+    const at = hour * 3600000;
+    const pool = kind ? linesFor(voice, kind, tone, at) : idleLinesFor(at);
+    return memory ? [memory, ...pool] : pool;
+  }, [voice, kind, tone, hour, memory]);
   const loan = runningLoan(data, now);
   const loanTask = loan ? data.tasks.find((t) => t.id === loan.taskId) : undefined;
   const streak = deadlineStreak(data.tasks, now);
@@ -193,6 +205,7 @@ export default function Home() {
       })) });
     else rows.push({ icon: "call-outline", label: "지금 채찍질", onPress: go(() => router.push("/call/" + task.id)) });
     rows.push(
+      { icon: "chatbubble-outline", label: "화면 위 잔소리", onPress: go(() => router.push({ pathname: "/companion", params: { taskId: task.id } })) },
       { icon: "timer-outline", label: "집중 타이머", onPress: go(() => router.push("/focus/" + task.id)) },
       { icon: "checkmark-circle-outline", label: "완료 인증", onPress: go(() => router.push("/proof/" + task.id)) },
       { icon: "thumbs-down-outline", label: "변명 변기통", onPress: go(() => router.push({
@@ -234,7 +247,7 @@ export default function Home() {
       </View>
 
       <View style={styles.hero}>
-        <WalkingCharacterStage info={roam} stage={roamStage}
+        <WalkingCharacterStage info={roam} stage={roamStage} emotion={emotion}
           mode={roamRunaway ? "runaway" : roamTask ? "walk" : "idle"} roasts={roamRoasts} />
         {first ? (
           <View style={styles.note}>
@@ -242,7 +255,7 @@ export default function Home() {
               <View style={styles.speaker}>
                 <View style={[styles.dot, (firstRunaway || roamStage === "frenzy") && styles.urgentDot]} />
                 <Text style={styles.speakerText}>
-                  {roam.name} · {firstRunaway ? "자리 비움" : moods[roamStage]}
+                  {roam.name} · {firstRunaway ? "자리 비움" : emotions[emotion].label}
                 </Text>
               </View>
               <Pressable accessibilityRole="button" accessibilityLabel={first.title + " 더보기"}
@@ -277,6 +290,8 @@ export default function Home() {
               </View>
             )}
             <Button {...focusAction(first.id)} />
+            <Button secondary title={floatingId() === first.id ? "화면 위 잔소리 관리" : "다른 앱 위에 캐릭터 띄우기"}
+              onPress={() => router.push({ pathname: "/companion", params: { taskId: first.id } })} />
           </View>
         ) : (
           <View style={styles.note}>
@@ -302,11 +317,15 @@ export default function Home() {
                     characterInfo(data, latestDone.character).tone, now,
                   )}
                 </Label>
-                <Button secondary title="오늘 해낸 일 보기" onPress={() => router.push("/today")} />
+                <Button title="오늘 해낸 일 보기" onPress={() => router.push("/today")} />
                 <Button secondary title="하나 더 등록" onPress={() => router.push("/tasks/new")} />
               </>
             ) : (
-              <Label>오른쪽 +를 눌러 새 할 일을 등록해 보세요.</Label>
+              <Pressable accessibilityRole="button" accessibilityLabel="할 일 등록"
+                style={({pressed}) => [{ backgroundColor: colors.primary, minHeight: 56, justifyContent: "center", alignItems: "center", borderRadius: 16 }, pressed && styles.pressed]}
+                onPress={() => router.push("/tasks/new")}>
+                <Text style={{ color: colors.onPrimary, fontWeight: "800", fontSize: 17 }}>＋ 첫 할 일 정하기</Text>
+              </Pressable>
             )}
           </View>
         )}
@@ -381,7 +400,7 @@ export default function Home() {
             <Button title="새 할 일 등록" onPress={() => router.push("/tasks/new")} />
           </View>}
         </View>
-        {!drawerOpen && <Pressable accessibilityRole="button" accessibilityLabel="할 일 등록"
+        {!drawerOpen && !!(first || latestDone) && <Pressable accessibilityRole="button" accessibilityLabel="할 일 등록"
           onPress={() => router.push("/tasks/new")}
           style={({ pressed }) => [styles.add, pressed && styles.pressed]}>
           <Ionicons name="add" size={24} color={colors.accentInk} />
@@ -399,7 +418,7 @@ export default function Home() {
         <Pressable accessibilityRole="button" accessibilityLabel="닫기"
           style={styles.backdrop} onPress={() => setActionTask(undefined)} />
         {actionTask && (
-          <View style={[styles.sheet, { paddingBottom: 12 + insets.bottom }]}>
+          <View style={[styles.sheet, { paddingBottom: 16 + insets.bottom }]}>
             <View style={styles.sheetGrip} />
             <View style={styles.sheetHead}>
               <Text style={styles.sheetTitle} numberOfLines={2}>{actionTask.title}</Text>
@@ -437,7 +456,7 @@ export default function Home() {
 }
 
 const styles = StyleSheet.create({
-  page: { paddingTop: 12, paddingBottom: 44, gap: 12 },
+  page: { paddingTop: 16, paddingBottom: 48, gap: 16 },
   header: { flexDirection: "row", alignItems: "center", gap: 8 },
   wordmark: { flex: 1, flexDirection: "row", gap: 7, alignItems: "center" },
   logo: { width: 36, height: 36, borderRadius: 10 },
@@ -445,8 +464,8 @@ const styles = StyleSheet.create({
   between: { flexDirection: "row", justifyContent: "space-between", alignItems: "center", gap: 8 },
   streak: { flexDirection: "row", alignItems: "center", gap: 4, borderRadius: 18, backgroundColor: colors.primaryTint, paddingVertical: 7, paddingHorizontal: 10 },
   streakText: { color: colors.accentInk, fontSize: 14, fontWeight: "700" },
-  hero: { backgroundColor: colors.surface, borderRadius: 24, borderWidth: 1, borderColor: colors.border, overflow: "hidden" },
-  note: { backgroundColor: colors.surface, borderTopWidth: 1, borderColor: colors.border, paddingHorizontal: 18, paddingVertical: 16, gap: 10 },
+  hero: { backgroundColor: colors.surface, borderRadius: 28, overflow: "hidden" },
+  note: { backgroundColor: colors.surface, padding: 24, gap: 16 },
   speaker: { flexShrink: 1, flexDirection: "row", alignItems: "center", gap: 6, backgroundColor: colors.background, borderRadius: 12, paddingHorizontal: 10, paddingVertical: 4 },
   dot: { width: 7, height: 7, borderRadius: 4, backgroundColor: colors.primary },
   urgentDot: { backgroundColor: colors.danger },
@@ -472,7 +491,7 @@ const styles = StyleSheet.create({
   secondary: { fontSize: 14, color: colors.muted },
   add: { width: 48, height: 48, borderRadius: 24, backgroundColor: colors.primaryTint,
     borderWidth: 1, borderColor: colors.border, alignItems: "center", justifyContent: "center" },
-  pressed: { opacity: 0.7 },
+  pressed: { opacity: 0.8, transform: [{ scale: 0.975 }] },
   deferred: { alignSelf: "flex-start", flexDirection: "row", alignItems: "center", gap: 6,
     backgroundColor: colors.primaryTint, borderRadius: 10, paddingHorizontal: 10, paddingVertical: 6 },
   deferredText: { color: colors.accentInk, fontSize: 13, fontWeight: "700" },

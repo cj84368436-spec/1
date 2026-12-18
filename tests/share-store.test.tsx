@@ -157,3 +157,23 @@ test("Pro로 사용할 수 있는 캐릭터와 단건으로 영구 소장한 캐
   expect(screen.getByText("팀장님 팩 · 영구 소장 중")).toBeTruthy();
   expect(screen.getByText("헬스장 관장님 팩 · 구독 중 사용")).toBeTruthy();
 });
+
+test("대사 체험 중 마감과 칭찬을 바꿔도 결제는 시작하지 않는다", () => {
+  mockParams = {character: "coach"};
+  render(<CharacterSample/>);
+  fireEvent.press(screen.getByText("마감"));
+  expect(screen.getByText(line("coach","frenzy",0))).toBeTruthy();
+  fireEvent.press(screen.getByText("칭찬"));
+  expect(screen.getByText(line("coach","praise",0))).toBeTruthy();
+  expect(purchase).not.toHaveBeenCalled();
+});
+
+test("완료 보상은 칭찬부터 조용히 열고 Pro 비교만으로 결제를 시작하지 않는다", () => {
+  mockParams = { character: "coach", scene: "praise" };
+  render(<CharacterSample />);
+  expect(screen.getByText(line("coach", "praise", 0))).toBeTruthy();
+  expect(Speech.speak).not.toHaveBeenCalled();
+  fireEvent.press(screen.getByText("네 명 모두 쓰는 Pro 비교하기"));
+  expect(router.push).toHaveBeenCalledWith("/store");
+  expect(purchase).not.toHaveBeenCalled();
+});

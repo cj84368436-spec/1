@@ -1,3 +1,4 @@
+import { RewardGuests } from "../src/features/RewardGuests";
 import { useEffect } from "react";
 import { Redirect, router } from "expo-router";
 import { Text, View } from "react-native";
@@ -37,7 +38,11 @@ export default function Trial() {
     <Page>
       <Label>{withJosa(info.name, "와/과")} 함께한 첫 체험</Label>
       <Title>{done ? "첫 완료 도장" : "딱 2분만 해봐요"}</Title>
-      <Card>
+      <Card tone={done ? colors.successTint : colors.primaryTint}>
+        <View accessibilityRole="progressbar" accessibilityValue={{ min: 0, max: 120, now: Math.max(0, 120 - seconds) }}
+          style={{ height: 8, borderRadius: 4, backgroundColor: colors.surface }}>
+          <View style={{ height: 8, borderRadius: 4, width: (Math.max(0,120-seconds)/1.2 + "%") as `${number}%`, backgroundColor: done ? colors.success : colors.primary }} />
+        </View>
         <View style={{ alignItems: "center" }}><CharacterAvatar info={info} stage={done ? "calm" : "urgent"} size={132} /></View>
         {done ? <>
           <View style={{ alignSelf: "center", alignItems: "center", borderWidth: 3, borderRadius: 12,
@@ -57,6 +62,10 @@ export default function Trial() {
         ? <Button title="오늘 해낸 일 보기" onPress={() => void update(leaveTrial)
             .then(() => router.replace("/today")).catch(failure)} />
         : <Button variant="ghost" title="체험 건너뛰기" onPress={() => void update(leaveTrial).catch(failure)} />}
+      {done && <RewardGuests data={data} now={now} beforeOpen={async () => {
+        try { await update(leaveTrial); return true; }
+        catch { failure(); return false; }
+      }}/>}
     </Page>
   );
 }

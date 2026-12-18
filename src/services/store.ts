@@ -1,3 +1,4 @@
+import { measure } from "../qaMetrics";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import { useSyncExternalStore } from "react";
 import {
@@ -538,13 +539,18 @@ function parseV1(raw: string): Parsed<DataV1> | null {
 async function backup(raw: string) {
   try {
     await AsyncStorage.setItem(backupKey, raw);
+    return true;
   } catch {
-    // 백업 실패가 앱 진입을 막지 않게 한다.
+    return false;
   }
 }
 
+async function requireBackup(raw: string) {
+  if (!(await backup(raw))) throw new Error("백업할 공간이 부족해요. 원본은 그대로 두었어요.");
+}
+
 async function save(data: AppDataV2) {
-  await AsyncStorage.setItem(key, JSON.stringify(data)).catch(() => {});
+  await AsyncStorage.setItem(key, JSON.stringify(data));
 }
 
 export type Recovery = "ok" | "repaired" | "reset" | "migrated";
@@ -557,17 +563,18 @@ export type Recovery = "ok" | "repaired" | "reset" | "migrated";
  */
 export async function hydrate(): Promise<Recovery> {
   const raw = await AsyncStorage.getItem(key);
-  if (raw) {
+  if (raw !== null) {
     const parsed = parse(raw);
     if (!parsed) {
-      await backup(raw);
+      await requireBackup(raw);
       const blank = emptyData();
       await save(blank);
       publish(blank);
+      measure("reset");
       return "reset";
     }
     if (parsed.dropped > 0) {
-      await backup(raw);
+      await requireBackup(raw);
       await save(parsed.data);
       publish(parsed.data);
       return "repaired";
@@ -584,14 +591,15 @@ export async function hydrate(): Promise<Recovery> {
   if (!legacy) return "ok";
   const v1 = parseV1(legacy);
   if (!v1) {
-    await backup(legacy);
+    await requireBackup(legacy);
     const blank = emptyData();
     await save(blank);
     publish(blank);
+    measure("reset");
     return "reset";
   }
   const migrated = migrateV1(v1.data, Date.now());
-  if (v1.dropped > 0) await backup(legacy);
+  if (v1.dropped > 0) await requireBackup(legacy);
   await save(migrated);
   publish(migrated);
   return "migrated";
@@ -599,11 +607,16 @@ export async function hydrate(): Promise<Recovery> {
 
 /** 오류 화면의 "데이터 초기화" — 원본은 백업하고 빈 데이터로 되돌린다. */
 export async function reset() {
-  const raw = await AsyncStorage.getItem(key).catch(() => null);
-  if (raw) await backup(raw);
-  const blank = emptyData(Date.now());
-  await AsyncStorage.setItem(key, JSON.stringify(blank)).catch(() => {});
-  publish(blank);
+  const transaction = queue.then(async () => {
+    const raw = await AsyncStorage.getItem(key);
+    if (raw !== null) await requireBackup(raw);
+    const blank = emptyData(Date.now());
+    await save(blank);
+    publish(blank);
+    measure("reset");
+  });
+  queue = transaction.catch(() => {});
+  return transaction;
 }
 
 export function update(change: (data: AppDataV2) => AppDataV2) {
@@ -611,6 +624,7 @@ export function update(change: (data: AppDataV2) => AppDataV2) {
     const next = change(current);
     if (next === current) return;
     await AsyncStorage.setItem(key, JSON.stringify(next));
+    if (!current.onboarded && next.onboarded) measure("onboard");
     publish(next);
   });
   queue = transaction.catch(() => {});

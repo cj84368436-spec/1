@@ -1,5 +1,8 @@
+import { RewardGuests } from "../../src/features/RewardGuests";
+import { comeback, delays } from "../../src/domain/reaction";
+import { measure } from "../../src/qaMetrics";
 import { useEffect, useRef, useState } from "react";
-import { Alert, Animated, Image, Text, View } from "react-native";
+import { AccessibilityInfo, Alert, Animated, Image, Text, View } from "react-native";
 import { router } from "expo-router";
 import * as Haptics from "expo-haptics";
 import { CameraView, useCameraPermissions } from "expo-camera";
@@ -31,18 +34,29 @@ import { withJosa } from "../../src/content/josa";
 import { line } from "../../src/content/select";
 import { CharacterAvatar } from "../../src/features/CharacterAvatar";
 
-function Celebration({ info, at, away = false }: { info: CharacterInfo; at: number; away?: boolean }) {
-  const jump = useRef(new Animated.Value(0)).current;
+function Celebration({ info, at, count, away = false }: {
+  info: CharacterInfo; at: number; count: number; away?: boolean;
+}) {
+  const burst = useRef(new Animated.Value(1)).current;
   useEffect(() => {
     if (away) return;
-    const animation = Animated.sequence([
-      Animated.timing(jump, { toValue: -28, duration: 180, useNativeDriver: true }),
-      Animated.spring(jump, { toValue: 0, friction: 4, useNativeDriver: true }),
-    ]);
-    animation.start();
-    return () => animation.stop();
-  }, [jump, away]);
+    let active = true;
+    const animation = Animated.timing(burst, { toValue: 1, duration: 820, useNativeDriver: true });
+    const stop = () => {
+      active = false;
+      animation.stop();
+      burst.setValue(1);
+    };
+    const sub = AccessibilityInfo.addEventListener("reduceMotionChanged", on => { if (on) stop(); });
+    void AccessibilityInfo.isReduceMotionEnabled().then(on => {
+      if (!active || on) return;
+      burst.setValue(0);
+      animation.start();
+    }).catch(() => {});
+    return () => { sub.remove(); stop(); };
+  }, [burst, away]);
 
+  const jump = burst.interpolate({ inputRange:[0,0.32,0.6,0.78,1], outputRange:[0,-22,0,-6,0] });
   return (
     <View style={{ gap: 16, alignItems: "center", paddingTop: 32, paddingBottom: 12 }}>
       {away ? (
@@ -57,15 +71,28 @@ function Celebration({ info, at, away = false }: { info: CharacterInfo; at: numb
           <Text style={{ color: colors.muted, fontWeight: "700" }}>빈자리</Text>
         </View>
       ) : (
-        <Animated.View style={{ transform: [{ translateY: jump }] }}>
-          <CharacterAvatar info={info} stage="calm" size={132} />
-        </Animated.View>
+        <View style={{ width:196, height:196, borderRadius:98, backgroundColor:"#DAF8ED",
+          alignItems:"center", justifyContent:"center" }}>
+          {[-1,1].flatMap(side => [0,1,2].map(i => (
+            <Animated.Text key={side + "/" + i} accessible={false} style={{
+              position:"absolute", color:["#6542D8","#087F6C","#C65B00"][i], fontSize: i === 1 ? 26 : 18,
+              transform:[
+                {translateX:burst.interpolate({inputRange:[0,1],outputRange:[0,side * [76,102,88][i]]})},
+                {translateY:burst.interpolate({inputRange:[0,1],outputRange:[0,[-76,-18,50][i]]})},
+                {scale:burst},
+              ],
+            }}>✦</Animated.Text>
+          )))}
+          <Animated.View style={{ transform: [{ translateY: jump }] }}>
+            <CharacterAvatar info={info} stage="calm" size={164} />
+          </Animated.View>
+        </View>
       )}
       <Label>{away ? info.name + " · 자리 비움" : info.name}</Label>
       <Text accessibilityRole="header" style={{ color: colors.text, fontSize: 30, lineHeight: 42, fontWeight: "800", textAlign: "center" }}>
         {away
           ? `${withJosa(info.name, "은/는")} 아직 자리에 없어요. 그래도 하나 끝냈어요.`
-          : line(info.id, "praise", at, info.tone)}
+          : count ? comeback[info.tone] : line(info.id, "praise", at, info.tone)}
       </Text>
     </View>
   );
@@ -81,6 +108,7 @@ export default function ProofScreen() {
     [ready, setReady] = useState(false),
     [busy, setBusy] = useState(false),
     [reward, setReward] = useState<number | null>(null);
+  const firstReward = useRef(false);
   const lens = useRef<CameraView>(null),
     lock = useRef(false);
 
@@ -94,9 +122,11 @@ export default function ProofScreen() {
     await update((d) => {
       const next = complete(d, id, proof, at);
       if (next === d) throw Error("인증 조건 미충족");
+      firstReward.current = !d.firstRewardSeen;
       return { ...next, firstRewardSeen: true };
     });
     void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success).catch(() => {});
+    measure("success");
     setReward(at);
     void syncCallSchedule().catch(() => {});
     const saved = snapshot().tasks.find((t) => t.id === id);
@@ -154,11 +184,18 @@ export default function ProofScreen() {
   }
   if (reward !== null) {
     const info = characterInfo(data, task.character);
+    const { count } = delays(data, task, reward);
     return (
       <Page>
         <Text style={{ color: colors.success, fontSize: 16, fontWeight: "700" }}>{task.title} · 완료</Text>
-        <Celebration info={info} at={reward} away={isRunaway(data, task.character)} />
+        <Celebration info={info} at={reward} count={count} away={isRunaway(data, task.character)} />
+        <Card tone={colors.primaryTint}>
+          {count > 0 && <Label>{count}번 미뤘어도 결국 해냈어요.</Label>}
+          <Text style={{color:colors.text,fontWeight:"800",fontSize:18}}>오늘 {data.tasks.filter(t=>t.completion && new Date(t.completion.at).toDateString()===new Date(reward).toDateString()).length}개 완료</Text>
+          <Label>{reward > task.due ? "늦어도 끝까지 해냈어요. 이 일의 잔소리는 여기까지!" : "마감 전에 끝냈어요. 이 일의 잔소리는 여기까지!"}</Label>
+        </Card>
         <Button title="오늘 해낸 일 보기" onPress={() => router.replace("/today")} />
+        {firstReward.current && <RewardGuests data={data} now={now}/>}
       </Page>
     );
   }

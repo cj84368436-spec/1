@@ -61,9 +61,13 @@ export async function shareImage(uri: string) {
   });
 }
 
+// 이 Expo 모듈은 Android 12L까지 저장 시 WRITE_EXTERNAL_STORAGE를 검사한다.
+const noWritePrompt = () => Platform.OS === "android" && Number(Platform.Version) >= 33;
+
 export async function canSaveToLibrary() {
+  if (noWritePrompt()) return true;
   try {
-    const permission = await MediaLibrary.getPermissionsAsync();
+    const permission = await MediaLibrary.getPermissionsAsync(true, []);
     return permission.granted || permission.canAskAgain;
   } catch {
     return false;
@@ -72,7 +76,9 @@ export async function canSaveToLibrary() {
 
 /** 사진 저장은 사용자가 명시적으로 고를 때만 권한을 요청한다. */
 export async function saveImageToLibrary(uri: string) {
-  const permission = await MediaLibrary.requestPermissionsAsync();
-  if (!permission.granted) throw new Error("사진 접근 권한이 필요해요.");
+  if (!noWritePrompt()) {
+    const permission = await MediaLibrary.requestPermissionsAsync(true, []);
+    if (!permission.granted) throw new Error("사진 저장 권한이 필요해요.");
+  }
   await MediaLibrary.saveToLibraryAsync(uri);
 }

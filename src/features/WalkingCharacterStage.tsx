@@ -1,3 +1,4 @@
+import { emotions, type Emotion } from "../domain/reaction";
 import { useEffect, useState } from "react";
 import {
   AccessibilityInfo,
@@ -53,6 +54,7 @@ export interface WalkingCharacterStageProps {
   info: CharacterInfo;
   /** 걷는 속도와 흔들림을 정하는 단계. */
   stage: Stage;
+  emotion?: Emotion;
   mode?: WalkingMode;
   /** 말풍선에 차례로 보여 줄 잔소리. 탭하면 다음 줄로 넘어간다. */
   roasts: readonly string[];
@@ -91,6 +93,7 @@ export function WalkingCharacterStage({
   info,
   stage,
   mode = "walk",
+  emotion,
   roasts,
 }: WalkingCharacterStageProps) {
   const { width: windowWidth } = useWindowDimensions();
@@ -103,7 +106,10 @@ export function WalkingCharacterStage({
   const maxX = Math.max(0, width - figureWidth - edge * 2);
   const bubbleWidth = Math.min(width - 32, 400);
   const walking = mode !== "runaway" && !reduceMotion && maxX > 0;
-  const motion = mode === "idle" ? idleMotion : stageMotion[stage];
+  const sulk = emotion === "sulking";
+  const motion = sulk ? { ...idleMotion, stride: 16000, hopHeight: 1, pause: 2400 }
+    : emotion === "boiling" ? { ...stageMotion.frenzy, stride: 2100, hopHeight: 11 }
+    : mode === "idle" ? idleMotion : stageMotion[stage];
 
   const x = useState(() => new Animated.Value(0))[0];
   // 몸을 돌리는 방향(1 = 오른쪽, -1 = 왼쪽). React 상태로 두면 걸음마다 화면을 다시 그려야 해서
@@ -115,6 +121,11 @@ export function WalkingCharacterStage({
 
   // 잔소리 목록이 바뀌면(단계·담당이 바뀌면) 첫 줄부터 다시 시작한다.
   useEffect(() => setIndex(0), [roasts]);
+  useEffect(() => {
+    if (reduceMotion || roasts.length < 2 || mode === "runaway") return;
+    const timer = setTimeout(() => setIndex(i => (i + 1) % roasts.length), 9000);
+    return () => clearTimeout(timer);
+  }, [index, reduceMotion, roasts, mode]);
 
   useEffect(() => {
     let alive = true;
@@ -216,7 +227,15 @@ export function WalkingCharacterStage({
     };
   }, [walking, motion.hop, hop, lean]);
 
+  const [poked, setPoked] = useState(0);
+  useEffect(() => {
+    if (!poked) return;
+    const timer = setTimeout(() => setPoked(0), 1000);
+    return () => clearTimeout(timer);
+  }, [poked]);
+  useEffect(() => setPoked(0), [roasts]);
   const poke = () => {
+    setPoked(n => n + 1);
     setIndex((i) => (roasts.length > 1 ? (i + 1) % roasts.length : i));
     if (reduceMotion) return;
     jump.setValue(0);
@@ -250,6 +269,7 @@ export function WalkingCharacterStage({
   });
   // 이모지를 좌우로 뒤집으면 어색하므로, 이미지일 때만 몸을 돌린다.
   const mirror = Boolean(info.photoUri) || characterImage(info.tone, stage) !== undefined;
+  const expression = poked && mode === "walk" ? stage === "calm" ? "urgent" : stage === "urgent" ? "frenzy" : "urgent" : stage;
   const text = roasts.length > 0 ? roasts[index % roasts.length] : "";
 
   return (
@@ -267,7 +287,7 @@ export function WalkingCharacterStage({
         </View>
       ) : (
         <>
-          <View pointerEvents="none" style={styles.spotlight} />
+          <View pointerEvents="none" style={[styles.spotlight, emotion && { backgroundColor: emotions[emotion].light }]} />
           <View pointerEvents="none" style={styles.floor} />
           <View style={[styles.bubble, { width: bubbleWidth }]}>
             <Text accessibilityLiveRegion="polite" style={styles.quote}>{text}</Text>
@@ -281,18 +301,18 @@ export function WalkingCharacterStage({
             bottom: groundLine - (info.photoUri || !mirror ? 0 : assetFootInset),
             transform: [
               { translateX: x }, { translateY: hopY }, { translateY: jumpY },
-              { scaleX: mirror ? facing : 1 }, { rotate: tilt },
+              { scaleX: mirror ? facing : 1 }, { rotate: sulk && !poked ? "-9deg" : tilt },
             ],
           }]}>
             <Pressable
               accessibilityRole="button"
-              accessibilityLabel={info.name + " 다른 잔소리 듣기"}
-              accessibilityHint="탭하면 말풍선에 다른 잔소리가 나와요."
+              accessibilityLabel={info.name + (emotion === "proud" ? " 다른 칭찬 듣기" : " 다른 잔소리 듣기")}
+              accessibilityHint="탭하면 말풍선에 다른 대사가 나와요."
               accessibilityValue={{ text }}
               onPress={poke}
               style={{ width: figureWidth, height: figureHeight }}
             >
-              <Figure info={info} stage={stage} />
+              <Figure info={info} stage={expression} />
             </Pressable>
           </Animated.View>
         </>
@@ -303,7 +323,7 @@ export function WalkingCharacterStage({
 
 const styles = StyleSheet.create({
   stage: {
-    minHeight: walkingStageHeight, alignItems: "center", paddingTop: 12,
+    minHeight: walkingStageHeight, alignItems: "center", paddingTop: 24,
     // 말풍선이 길어져도 캐릭터 머리와 겹치지 않게, 그림 높이만큼 아래를 비워 둔다.
     paddingBottom: figureHeight + groundLine + 8, overflow: "hidden",
     backgroundColor: colors.primaryTint,
@@ -311,15 +331,15 @@ const styles = StyleSheet.create({
   photoStage: { paddingBottom: figureHeight + groundLine + 12 },
   spotlight: {
     position: "absolute", bottom: -30, width: 300, height: 300, borderRadius: 150,
-    backgroundColor: colors.background, opacity: 0.78,
+    backgroundColor: "#FFF0AF",
   },
   floor: {
     position: "absolute", bottom: -88, left: "-10%", width: "120%", height: 114,
-    borderTopLeftRadius: "50%", borderTopRightRadius: "50%", backgroundColor: colors.border,
+    borderTopLeftRadius: "50%", borderTopRightRadius: "50%", backgroundColor: "#D6CDFE",
   },
   bubble: {
-    borderRadius: 16, borderWidth: 1, borderColor: colors.border, backgroundColor: colors.surface, paddingHorizontal: 15,
-    paddingVertical: 10, alignItems: "center",
+    borderRadius: 20, backgroundColor: colors.surface, paddingHorizontal: 15,
+    paddingVertical: 16, alignItems: "center",
   },
   quote: { color: colors.text, textAlign: "center", fontSize: 17, fontWeight: "700", lineHeight: 24 },
   tail: {

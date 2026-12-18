@@ -1,3 +1,4 @@
+import { measure } from "../../src/qaMetrics";
 import { useEffect, useState } from "react";
 import { Alert, Linking, Platform, StyleSheet, Text, View } from "react-native";
 import { router, useLocalSearchParams } from "expo-router";
@@ -64,6 +65,7 @@ export default function Store() {
     };
   }, [attempt]);
 
+  useEffect(()=>{measure("offer");},[selectedPack]);
   const productOf = (id: string) => products.find((p) => p.id === id);
   /**
    * 스토어가 실제 가격을 주면 그것을, 못 주면(웹·미연결·미등록) 콘솔 기준 가격을 보여 준다.
@@ -78,17 +80,19 @@ export default function Store() {
     const label = price(id);
     return label ? `${name} · ${label}` : name;
   };
-  const available = (id: string) =>
-    !busy && !loading && mode === "ready" && products.some((p) => p.id === id);
   const pro = hasPro(data.entitlements, now);
+  const available = (id: string) =>
+    !pro && !busy && !loading && mode === "ready" && products.some((p) => p.id === id);
   const storeReady = !loading && mode === "ready";
 
   async function buy(id: string) {
-    if (busy) return;
+    if (!available(id)) return;
     setBusy(true);
     try {
+      measure("checkout");
       const result = await purchase(id);
       if (!result.ok) {
+        measure(result.reason==="cancelled"?"cancel":"failed");
         if (result.reason === "cancelled") return;
         Alert.alert(
           "구매할 수 없어요",
@@ -107,6 +111,7 @@ export default function Store() {
           Date.now(),
         ),
       );
+      measure("entitled");
       Alert.alert("열렸어요", "이제 캐릭터를 고를 수 있어요.");
     } catch {
       failure();
@@ -169,10 +174,13 @@ export default function Store() {
 
       {!selectedPack && (
         <Card>
-          <View style={styles.section}>
-            <Text style={styles.kicker}>멤버십</Text>
+          <View style={{ backgroundColor: colors.primaryTint, padding: 16, borderRadius: 20, flexDirection: "row", alignItems: "center" }}>
+            <View style={[styles.section, { flex: 1 }]}>
+            <Text style={styles.kicker}>정기 구독</Text>
             <Text accessibilityRole="header" style={styles.proTitle}>{proCopy.title}</Text>
             <Text style={styles.note}>{pro ? "Pro 활성" : "무료 플랜 이용 중"}</Text>
+            </View>
+            <CharacterAvatar info={characterInfo(data, "boss")} stage="urgent" size={80} />
           </View>
           {proCopy.benefits.map(benefit => (
             <View key={benefit} style={styles.benefit}>
@@ -182,31 +190,31 @@ export default function Store() {
           ))}
           <View style={styles.plans}>
             <Button
+              secondary
               title={planTitle("월간 Pro", proCopy.monthlyProductId)}
               disabled={!available(proCopy.monthlyProductId)}
               onPress={() => void buy(proCopy.monthlyProductId)}
             />
             <Button
-              secondary
               title={planTitle("연간 Pro", proCopy.yearlyProductId)}
               disabled={!available(proCopy.yearlyProductId)}
               onPress={() => void buy(proCopy.yearlyProductId)}
             />
           </View>
-          {!storeReady && <View style={styles.storeNotice}>
+          {!storeReady && Platform.OS === "web" ? <Text style={styles.note}>{storeCopy.webNote}</Text> : !storeReady && <View style={styles.storeNotice}>
             <Text style={styles.note}>
               {loading ? "가격 확인 중…" : storeCopy.unavailable}
             </Text>
-            {Platform.OS === "web" && <Text style={styles.note}>{storeCopy.webNote}</Text>}
             {!loading && <Button secondary title="다시 시도" onPress={() => setAttempt(n => n + 1)} />}
           </View>}
           <Text style={styles.note}>
-            구독은 스토어 계정에 청구되고, 현재 기간이 끝나기 24시간 전에 해지하지 않으면 자동 갱신돼요.
+            구독은 취소할 때까지 자동 갱신돼요. Google Play에서 다음 결제일을 확인하거나 해지할 수 있어요.
           </Text>
         </Card>
       )}
 
       {!selectedPack && <Text accessibilityRole="header" style={styles.sectionTitle}>캐릭터 단건 팩</Text>}
+      <Label>한 명만 고르면 구독 없이 계속 쓸 수 있어요. Pro에는 네 명이 모두 포함돼요.</Label>
       <Card>
         {(selectedPack ? [selectedPack] : characterPacks).map((pack, index) => {
           const permanent = data.entitlements.packs.includes(pack.character);
@@ -230,7 +238,7 @@ export default function Store() {
               <Button
                 secondary={!selectedPack}
                 title={permanent ? "영구 소장 중"
-                  : selectedPack
+                  : selectedPack && pro ? "Pro에 포함" : selectedPack
                     ? (price(pack.productId) ? "영구 소장 · " + price(pack.productId) : "영구 소장 구매")
                     : "샘플 듣기"}
                 disabled={permanent || (Boolean(selectedPack) && !available(pack.productId))}
@@ -242,6 +250,8 @@ export default function Store() {
         })}
       </Card>
 
+      {selectedPack && !pro && <Button secondary title="Pro 구독과 비교하기"
+        onPress={() => router.setParams({pack:undefined})} />}
       {selectedPack && !storeReady && (
         <Card>
           <Label>{loading ? "가격 확인 중…" : storeCopy.unavailable}</Label>
@@ -278,7 +288,7 @@ const styles = StyleSheet.create({
   back: { alignSelf: "flex-start" },
   section: { gap: 4, marginBottom: 4 },
   kicker: { color: colors.primary, fontSize: 13, fontWeight: "700" },
-  proTitle: { color: colors.text, fontSize: 27, fontWeight: "800", letterSpacing: -0.8 },
+  proTitle: { color: colors.text, fontSize: 23, fontWeight: "800", letterSpacing: -0.8 },
   sectionTitle: { color: colors.text, fontSize: 21, fontWeight: "700", marginTop: 8 },
   benefit: { flexDirection: "row", alignItems: "flex-start", gap: 8 },
   check: { color: colors.primary, fontSize: 16, fontWeight: "700" },
