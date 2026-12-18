@@ -80,13 +80,13 @@ export default function Store() {
     const label = price(id);
     return label ? `${name} · ${label}` : name;
   };
-  const available = (id: string) =>
-    !busy && !loading && mode === "ready" && products.some((p) => p.id === id);
   const pro = hasPro(data.entitlements, now);
+  const available = (id: string) =>
+    !pro && !busy && !loading && mode === "ready" && products.some((p) => p.id === id);
   const storeReady = !loading && mode === "ready";
 
   async function buy(id: string) {
-    if (busy) return;
+    if (!available(id)) return;
     setBusy(true);
     try {
       measure("checkout");
@@ -208,7 +208,7 @@ export default function Store() {
             {!loading && <Button secondary title="다시 시도" onPress={() => setAttempt(n => n + 1)} />}
           </View>}
           <Text style={styles.note}>
-            구독은 스토어 계정에 청구되고, 현재 기간이 끝나기 24시간 전에 해지하지 않으면 자동 갱신돼요.
+            구독은 취소할 때까지 자동 갱신돼요. Google Play에서 다음 결제일을 확인하거나 해지할 수 있어요.
           </Text>
         </Card>
       )}
@@ -238,7 +238,7 @@ export default function Store() {
               <Button
                 secondary={!selectedPack}
                 title={permanent ? "영구 소장 중"
-                  : selectedPack
+                  : selectedPack && pro ? "Pro에 포함" : selectedPack
                     ? (price(pack.productId) ? "영구 소장 · " + price(pack.productId) : "영구 소장 구매")
                     : "샘플 듣기"}
                 disabled={permanent || (Boolean(selectedPack) && !available(pack.productId))}
@@ -250,6 +250,8 @@ export default function Store() {
         })}
       </Card>
 
+      {selectedPack && !pro && <Button secondary title="Pro 구독과 비교하기"
+        onPress={() => router.setParams({pack:undefined})} />}
       {selectedPack && !storeReady && (
         <Card>
           <Label>{loading ? "가격 확인 중…" : storeCopy.unavailable}</Label>

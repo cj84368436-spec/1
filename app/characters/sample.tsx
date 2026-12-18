@@ -1,3 +1,4 @@
+import { ownsCharacter, hasPro } from "../../src/domain/entitlements";
 import { measure } from "../../src/qaMetrics";
 import { useEffect, useState } from "react";
 import { AppState, Platform, Text, View } from "react-native";
@@ -12,17 +13,18 @@ import { Button, Card, Label, Page, Title, colors, goBack } from "../../src/feat
 import { useData } from "../../src/services/store";
 
 export default function CharacterSample() {
-  const { character } = useLocalSearchParams<{ character?: string }>();
+  const { character, scene: initial } = useLocalSearchParams<{ character?: string; scene?: string }>();
   const pack = characterPacks.find(p => p.character === character);
   const focused = useIsFocused();
   const data = useData();
   const [play, setPlay] = useState(0);
+  const reward = initial === "praise";
   const [error, setError] = useState(false);
-  const [scene,setScene] = useState<"urgent"|"frenzy"|"praise">("urgent");
+  const [scene,setScene] = useState<"urgent"|"frenzy"|"praise">(reward ? "praise" : "urgent");
   const sample = pack && line(pack.character, scene, 0);
   useEffect(()=>{ if (pack) measure("preview"); },[pack]);
   useEffect(() => {
-    if (!focused || !sample) return;
+    if (!focused || !sample || (reward && !play)) return;
     let live = true;
     const stop = () => { void Speech.stop().catch(() => {}); };
     const sub = AppState.addEventListener("change", state => {
@@ -37,12 +39,13 @@ export default function CharacterSample() {
       setError(true);
     }
     return () => { live = false; sub.remove(); stop(); };
-  }, [sample, focused, play]);
+  }, [sample, focused, play, reward]);
 
   if (!pack) return <Redirect href="/store" />;
   const info = characterInfo(data, pack.character);
+  const owned = ownsCharacter(data.entitlements, pack.character, Date.now());
   return <Page>
-    <Label>캐릭터 대사 샘플</Label>
+    <Label>{reward ? "완료 기념 · 캐릭터 미리보기" : "캐릭터 대사 샘플"}</Label>
     <Title>{info.name}</Title>
     <Card>
       <View style={{ alignItems: "center", paddingVertical: 12 }}>
@@ -57,12 +60,14 @@ export default function CharacterSample() {
           <Button secondary={kind!==scene} title={["재촉","마감","칭찬"][i]} onPress={()=>setScene(kind)}/>
         </View>)}
       </View>
-      <Button secondary title="샘플 다시 듣기" onPress={() => setPlay(n => n + 1)} />
+      <Button secondary title={reward && !play ? "목소리 듣기" : "샘플 다시 듣기"} onPress={() => setPlay(n => n + 1)} />
     </Card>
     <Label>단건 팩은 이 캐릭터 한 명을 계속 쓸 수 있어요. Pro는 구독 중 네 명 모두와 내 캐릭터 만들기를 지원해요.</Label>
-    <Button title={pack.title + " 보기"} onPress={() => router.push({
+    {!owned && <Button title={pack.title + " 보기"} onPress={() => router.push({
       pathname: "/store", params: { pack: pack.character },
-    })} />
+    })} />}
+    {!hasPro(data.entitlements, Date.now()) && <Button secondary title="네 명 모두 쓰는 Pro 비교하기"
+      onPress={() => router.push("/store")} />}
     <Button variant="ghost" title="돌아가기" onPress={goBack} />
   </Page>;
 }

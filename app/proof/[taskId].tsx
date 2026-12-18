@@ -1,3 +1,4 @@
+import { RewardGuests } from "../../src/features/RewardGuests";
 import { comeback, delays } from "../../src/domain/reaction";
 import { measure } from "../../src/qaMetrics";
 import { useEffect, useRef, useState } from "react";
@@ -107,6 +108,7 @@ export default function ProofScreen() {
     [ready, setReady] = useState(false),
     [busy, setBusy] = useState(false),
     [reward, setReward] = useState<number | null>(null);
+  const firstReward = useRef(false);
   const lens = useRef<CameraView>(null),
     lock = useRef(false);
 
@@ -120,6 +122,7 @@ export default function ProofScreen() {
     await update((d) => {
       const next = complete(d, id, proof, at);
       if (next === d) throw Error("인증 조건 미충족");
+      firstReward.current = !d.firstRewardSeen;
       return { ...next, firstRewardSeen: true };
     });
     void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success).catch(() => {});
@@ -192,6 +195,7 @@ export default function ProofScreen() {
           <Label>{reward > task.due ? "늦어도 끝까지 해냈어요. 이 일의 잔소리는 여기까지!" : "마감 전에 끝냈어요. 이 일의 잔소리는 여기까지!"}</Label>
         </Card>
         <Button title="오늘 해낸 일 보기" onPress={() => router.replace("/today")} />
+        {firstReward.current && <RewardGuests data={data} now={now}/>}
       </Page>
     );
   }

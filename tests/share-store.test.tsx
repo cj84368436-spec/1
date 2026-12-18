@@ -167,3 +167,13 @@ test("대사 체험 중 마감과 칭찬을 바꿔도 결제는 시작하지 않
   expect(screen.getByText(line("coach","praise",0))).toBeTruthy();
   expect(purchase).not.toHaveBeenCalled();
 });
+
+test("완료 보상은 칭찬부터 조용히 열고 Pro 비교만으로 결제를 시작하지 않는다", () => {
+  mockParams = { character: "coach", scene: "praise" };
+  render(<CharacterSample />);
+  expect(screen.getByText(line("coach", "praise", 0))).toBeTruthy();
+  expect(Speech.speak).not.toHaveBeenCalled();
+  fireEvent.press(screen.getByText("네 명 모두 쓰는 Pro 비교하기"));
+  expect(router.push).toHaveBeenCalledWith("/store");
+  expect(purchase).not.toHaveBeenCalled();
+});

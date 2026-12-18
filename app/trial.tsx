@@ -1,3 +1,4 @@
+import { RewardGuests } from "../src/features/RewardGuests";
 import { useEffect } from "react";
 import { Redirect, router } from "expo-router";
 import { Text, View } from "react-native";
@@ -61,8 +62,10 @@ export default function Trial() {
         ? <Button title="오늘 해낸 일 보기" onPress={() => void update(leaveTrial)
             .then(() => router.replace("/today")).catch(failure)} />
         : <Button variant="ghost" title="체험 건너뛰기" onPress={() => void update(leaveTrial).catch(failure)} />}
-      {done && <Button variant="ghost" title="다른 캐릭터와 Pro 둘러보기" onPress={() => void update(leaveTrial)
-        .then(() => router.replace("/store")).catch(failure)} />}
+      {done && <RewardGuests data={data} now={now} beforeOpen={async () => {
+        try { await update(leaveTrial); return true; }
+        catch { failure(); return false; }
+      }}/>}
     </Page>
   );
 }

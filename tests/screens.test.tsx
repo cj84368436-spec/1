@@ -297,6 +297,8 @@ test("첫 실제 완료는 결제를 띄우지 않고 오늘 해낸 일로 연�
   await act(async () => { fireEvent.press(screen.getByText("집중 완주로 인증")); });
   act(() => jest.advanceTimersByTime(2000));
   expect(screen.queryByText("스토어 보기")).toBeNull();
+  fireEvent.press(screen.getByLabelText("헬스장 관장님 칭찬 미리보기"));
+  expect(router.push).toHaveBeenCalledWith({ pathname: "/characters/sample", params: { character: "coach", scene: "praise" } });
   fireEvent.press(screen.getByText("오늘 해낸 일 보기"));
   expect(router.replace).toHaveBeenCalledWith("/today");
   expect(mockData.tasks[0].completion?.proof).toEqual({ kind: "focus", sessionId: "quick" });
