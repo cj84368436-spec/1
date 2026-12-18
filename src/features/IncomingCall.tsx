@@ -28,6 +28,34 @@ interface CallProps {
   demo?: boolean;
 }
 
+function startRing() {
+  const sound = require("../../assets/ring.wav");
+  if (Platform.OS === "web") {
+    // Expo's web player drops the play() promise. Answering during load aborts it.
+    const { Asset } = require("expo-asset") as typeof import("expo-asset");
+    const ring = new Audio(Asset.fromModule(sound).uri);
+    ring.loop = true;
+    void ring.play().catch(error => {
+      if (error.name !== "AbortError" && error.name !== "NotAllowedError") {
+        console.warn("벨소리를 재생할 수 없어요.", error);
+      }
+    });
+    return () => ring.pause();
+  }
+  const player = createAudioPlayer(sound);
+  let live = true;
+  void setAudioModeAsync({ playsInSilentMode: true }).then(() => {
+    if (live) {
+      player.loop = true;
+      player.play();
+    }
+  }).catch(() => {});
+  return () => {
+    live = false;
+    player.remove();
+  };
+}
+
 const openings: Record<CharacterInfo["tone"], (title: string) => string> = {
   mom: t => `‘${t}’ 한다더니, 시작은 했니?`,
   professor: t => `‘${t}’ 진행 상황을 들을 수 있을까요?`,
@@ -108,21 +136,13 @@ export function IncomingCall({
     if (answered || !focused || !active) return;
     // A direct web link has no interaction authorizing autoplay or vibration.
     if (Platform.OS === "web" && !navigator.userActivation?.hasBeenActive) return;
-    const player = createAudioPlayer(require("../../assets/ring.wav"));
-    let live = true;
-    void setAudioModeAsync({ playsInSilentMode: true }).then(() => {
-      if (live) {
-        player.loop = true;
-        player.play();
-      }
-    }).catch(() => {});
+    const stopRing = startRing();
     const buzz = () => void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Warning).catch(() => {});
     buzz();
     const timer = setInterval(buzz, 1900);
     return () => {
-      live = false;
       clearInterval(timer);
-      player.remove();
+      stopRing();
     };
   }, [answered, focused, active]);
 
